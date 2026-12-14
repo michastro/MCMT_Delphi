@@ -1,6 +1,8 @@
 unit UnitCalcul;
 
 interface
+procedure Remet2Pi(Var Angle:extended);overload;
+procedure Remet2Pi(Var Angle:double);overload;
 function Pas2Deg(Pas,Resolution: double): double;
 Function  CalculeTSL(DateTime:TdateTime;Longitude:extended):extended;
 function DegToRad(Degrees: Extended): Extended;  { Radians := Degrees * PI / 180 }
@@ -117,6 +119,15 @@ begin
     Except
     end;
   end;
+end;
+
+procedure Remet2Pi(Var Angle:double); // Bound to 0 to 2Pi
+var
+  versextended:extended;
+begin
+  versextended:=Angle;
+  Remet2Pi(versextended);
+  Angle:=versextended;
 end;
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

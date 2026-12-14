@@ -2,7 +2,7 @@ program MCMTTelescope;
 
 uses
   Vcl.Forms,
-  Main in 'Main.pas' {FormMain},
+  Main in 'Main.pas' {Form2},
   Hardware in 'Hardware.pas',
   uCollections in 'uCollections.pas',
   Driver in 'Driver.pas',
@@ -12,13 +12,14 @@ uses
   Utils in 'Utils.pas',
   LEDUnit in 'LEDUnit.pas',
   UnitCalcul in 'UnitCalcul.pas',
-  RADECtranfos in 'RADECtranfos.pas';
+  RADECtranfos in 'RADECtranfos.pas',
+  Setup32 in 'Setup32.pas' {SetupTelescope};
 
 {$R *.TLB}
 {$R *.res}
 
 begin
   Application.Initialize;
-  Application.CreateForm(TFormMain, FormMain);
+  Application.CreateForm(TForm2, Form2);
   Application.Run;
 end.

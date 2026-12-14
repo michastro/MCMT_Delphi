@@ -59,7 +59,7 @@ implementation
 
 uses
   SysUtils, Dialogs,
-  Windows, forms, Registry, Utils,MCMT_Main,Simulateur;
+  Windows, forms, Registry, Utils,Main;
 
 
 Var
@@ -388,8 +388,6 @@ var
     NbOfBytesWrite,
     NbOfBytesRead        : LongWord;
 begin
-  if not(SimulatorEnabled) then
-  begin
     numbyte     := 2;
     SendBuff[0] := AxeZero + device;
     SendBuff[1] := 255;
@@ -404,9 +402,6 @@ begin
     else deviceready := 0;
     if (NbOfBytesRead = 0) then
       deviceready := -1
-  end
-  else
-    DeviceReady:=DeviceReadySimulator(device);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -477,8 +472,6 @@ var
   abyte, numbyte, retry        : Byte;
   NbOfBytesWrite, NbOfBytesRead: LongWord;
 begin
-  if not(SimulatorEnabled) then
-  begin
     Try
     LogEnterProc(ProcName,NiveauLog);
     retry := 5;  // 10x le timeout !!
@@ -514,9 +507,6 @@ begin
       Raise;
      end;
     end;
-  end
-  else
-    Result:=ReadEncoderSimulator(Rang_octet,device);
 end;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -533,8 +523,6 @@ var
   NbOfBytesRead: LongWord;
 
 begin
-  if not(SimulatorEnabled) then
-  begin
     LogEnterProc(ProcName,NiveauLog);
     StopSlewing := false;
     numbyte     := 2;
@@ -544,12 +532,6 @@ begin
 
     if (NbOfBytesRead <> 0) then StopSlewing := true;
     LogEndProc(ProcName,NiveauLog);
-  end
-  else
-  begin
-    StopSlewingSimulator(device);
-    Result:=true;
-  end;
 end;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -573,11 +555,6 @@ begin
   astring     := astring + command;
   checksum    := 0;
 
-  if SimulatorEnabled then
-  begin
-    sendcommand:=SendSimulator(command,device);
-    exit;
-  end;
   for i := 1 to 7 do
   begin
     SendBuff[i - 1] := ord(astring[i]);

@@ -131,7 +131,7 @@ type
 implementation
 
 uses
-  uMount, uCollections;
+  Hardware, uCollections;
 
 const
   E_NOT_IMPL        = HRESULT($80040400);
@@ -268,7 +268,8 @@ end;
 
 function TTelescope.Get_RightAscension: Double;
 begin
-  CheckConnected; Result := Mount.RightAscension;
+  CheckConnected;
+  Result := Mount.RightAscension;
 end;
 
 function TTelescope.Get_Declination: Double;
@@ -278,12 +279,14 @@ end;
 
 function TTelescope.Get_SiderealTime: Double;
 begin
-  CheckConnected; Result := Mount.SiderealTime;
+  CheckConnected;
+  Result := Mount.SiderealTime;
 end;
 
 function TTelescope.Get_Tracking: WordBool;
 begin
-  CheckConnected; Result := Mount.Tracking;
+  CheckConnected;
+  Result := Mount.Tracking;
 end;
 
 procedure TTelescope.Set_Tracking(Value: WordBool);
@@ -585,7 +588,7 @@ end;
 
 procedure TTelescope.SetupDialog;
 begin
-  ShowMessage('Aucun reglage pour le moment');
+  Mount.SetupDialog;
 end;
 
 procedure TTelescope.Dispose;

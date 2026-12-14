@@ -4,7 +4,7 @@ interface
 
 uses
   Winapi.Windows, Winapi.Messages, System.SysUtils, System.Variants, System.Classes, Vcl.Graphics,
-  Vcl.Controls, Vcl.Forms, Vcl.Dialogs, Vcl.StdCtrls, Vcl.ComCtrls, MCMTTelescope_TLB,Vcl.Buttons,Core,
+  Vcl.Controls, Vcl.Forms, Vcl.Dialogs, Vcl.StdCtrls, Vcl.ComCtrls, MCMTTelescope_TLB,Vcl.Buttons,Hardware,
   Vcl.Imaging.jpeg, Vcl.ExtCtrls, Vcl.Samples.Spin,UnitCalcul,RADECtranfos,LEDUnit;
 
 
@@ -118,7 +118,7 @@ function LoadNewResourceModule(Locale: LCID): Longint;
 
 
 implementation
-uses Telescope_Unit,VarGlobal,Utils,System.Win.Registry,Comm;
+uses Driver,VarGlobal,Utils,System.Win.Registry,Comm;
 
 resourcestring
   StrSalut = 'Salut';
@@ -278,7 +278,7 @@ var
 begin
  if fTracking then
  begin
-   STOP_ALL_Telescope;
+   //**STOP_ALL_Telescope;
    fTracking:=false;
    BitBtnSideral.Glyph:=BitBtnArret.Glyph;
    LabelSideral.Color:=clRed;
@@ -345,13 +345,13 @@ begin
     1: Speed:=Pas2Deg(SpeedIntMCMT.V_Point_L_AD,SpeedIntMCMT.Resol_AD);
     2: Speed:=Pas2Deg(SpeedIntMCMT.V_Point_R_AD,SpeedIntMCMT.Resol_AD);
   end;
-  MoveAxis_Core(axisPrimary,Speed);
+  //**MoveAxis_Core(axisPrimary,Speed);
 end;
 
 procedure TForm2.ButtonEastMouseUp(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 begin
-  MoveAxis_Core(axisPrimary,0);
+  //**MoveAxis_Core(axisPrimary,0);
   ButtonExtensionDroite.SetFocus;
 end;
 
@@ -400,13 +400,13 @@ begin
     1: Speed:=Pas2Deg(SpeedIntMCMT.V_Point_L_DEC,SpeedIntMCMT.Resol_DEC);
     2: Speed:=Pas2Deg(SpeedIntMCMT.V_Point_R_DEC,SpeedIntMCMT.Resol_DEC);
   end;
-  MoveAxis_Core(axisSecondary,Speed);
+  //**MoveAxis_Core(axisSecondary,Speed);
 end;
 
 procedure TForm2.ButtonNorthMouseUp(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 begin
-  MoveAxis_Core(axisSecondary,0);
+  //**MoveAxis_Core(axisSecondary,0);
   ButtonExtensionDroite.SetFocus;
 end;
 
@@ -417,17 +417,17 @@ begin
   if fparked then
   begin
     ButtonParkUnpark.Caption:='Park';
-    Unpark_Core;
+    //**Unpark_Core;
   end
   else
   begin
     ButtonParkUnpark.Caption:='Unpark';
     if RadioButtonParkPositionPresente.Checked then
     begin
-      Alpha := Get_RightAscension_Core;
-      fParkAH :=Get_SiderealTime_Core- Alpha;
-      fParkDelta := Get_Declination_Core;
-      Park_Core;
+//**      Alpha := Get_RightAscension_Core;
+//**      fParkAH :=Get_SiderealTime_Core- Alpha;
+//**      fParkDelta := Get_Declination_Core;
+//**      Park_Core;
     end
     else
     begin
@@ -435,7 +435,7 @@ begin
       if SpinEditParkAHh.Value<0 then fParkAH:=-fParkAH;
       fParkDelta:=Abs(SpinEditParkDECd.Value)+SpinEditParkDECm.Value/60;
       if SpinEditParkDECd.Value<0 then fParkDelta:=-fParkDelta;
-      Park_Core;
+//**      Park_Core;
     end;
   end;
 end;
@@ -450,13 +450,13 @@ begin
     1: Speed:=Pas2Deg(SpeedIntMCMT.V_Point_L_DEC,SpeedIntMCMT.Resol_DEC);
     2: Speed:=Pas2Deg(SpeedIntMCMT.V_Point_R_DEC,SpeedIntMCMT.Resol_DEC);
   end;
-  MoveAxis_Core(axisSecondary,-Speed);
+//**  MoveAxis_Core(axisSecondary,-Speed);
 end;
 
 procedure TForm2.ButtonSouthMouseUp(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 begin
-  MoveAxis_Core(axisSecondary,0);
+//**  MoveAxis_Core(axisSecondary,0);
   ButtonExtensionDroite.SetFocus;
 end;
 
@@ -470,13 +470,13 @@ begin
     1: Speed:=Pas2Deg(SpeedIntMCMT.V_Point_L_AD,SpeedIntMCMT.Resol_AD);
     2: Speed:=Pas2Deg(SpeedIntMCMT.V_Point_R_AD,SpeedIntMCMT.Resol_AD);
   end;
-  MoveAxis_Core(axisPrimary,-Speed);
+//**  MoveAxis_Core(axisPrimary,-Speed);
 end;
 
 procedure TForm2.ButtonWestMouseUp(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 begin
-  MoveAxis_Core(axisPrimary,0);
+//**  MoveAxis_Core(axisPrimary,0);
   ButtonExtensionDroite.SetFocus;
 end;
 
@@ -504,7 +504,7 @@ procedure TForm2.FormCreate(Sender: TObject);
 var
   Reg: TRegistry;
 begin
-  Form2.Caption:='MCMT32 V'+ReturnVersionDLL_str(3);
+  Form2.Caption:='MCMT32 V';//**+ReturnVersionDLL_str(3);
   try
     Reg:=TRegistry.Create;
     Reg.RootKey := HKEY_CURRENT_USER;
@@ -683,12 +683,12 @@ procedure TForm2.TimerCoordTimer(Sender: TObject);
 var RA,RAh,RAm,RAs,DC,DCd,DCm,DCs:double;
     Hauteur,Azimuth,AirMass:extended;
 begin
-    RA:=Get_RightAscension_Core;
+//**    RA:=Get_RightAscension_Core;
     RAh:=trunc(RA);
     RAm:=trunc((RA-RAh)*60);
     RAs:=(RA-RAh-RAm/60)*3600;
     LabelRA.Caption:=format('RA:%2.0fh%2.0fm%4.2fs',[RAh,RAm,RAs]);
-    DC:=Get_Declination_Core;
+//**    DC:=Get_Declination_Core;
     DCd:=trunc(DC);
     DCm:=trunc((DC-DCd)*60);
     DCs:=(DC-DCd-DCm/60)*3600;
@@ -737,16 +737,16 @@ begin
     Ecran.Canvas.Pen.Color:=clWhite;
     if FirstPlot then FirstPlot:=false
     else Ecran.Canvas.LineTo(XEcran,YEcran);
-    if IsMCMTSlewing(0) then
-    begin
-//      LEDO.Grey;
-//      LEDE.Grey;
-//      LEDSlewing.Red;
-    end
-    else
-    begin
+//**    if IsMCMTSlewing(0) then
+//**    begin
+//**      LEDO.Grey;
+//**      LEDE.Grey;
+//**      LEDSlewing.Red;
+//**    end
+//**    else
+//**    begin
 //      LEDSlewing.Grey;
-    end;
+//**    end;
 end;
 
 end.

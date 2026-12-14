@@ -30,6 +30,7 @@ type
     destructor Destroy; override;
     procedure Open;
     procedure Close;
+    procedure SetupDialog;
     function SiderealTime: Double;
     property RightAscension: Double read GetRightAscension;
     property Declination: Double read FDeclination;
@@ -88,6 +89,11 @@ begin
   finally
     FLock.Leave;
   end;
+end;
+
+procedure TMount.Setupdialog;
+begin
+  exit    ;
 end;
 
 // temps sideral local en heures (formule approchee)
