@@ -1,0 +1,321 @@
+// ************************************************************************ //
+// AVERTISSEMENT
+// -------
+// Ce fichier est généré par l'importateur ou l'éditeur de bibliothèques de types.
+// Sauf les erreurs de syntaxe, l'éditeur analysera les modifications apportées au fichier.
+// Toutefois, lors de l'application de changements via l'éditeur, ce fichier sera régénéré
+// et les commentaires et les changements de formatage seront perdus.
+// ************************************************************************ //
+// Fichier généré le 14/12/2026 12:52:31 (- $Rev: 12980 $, 4917296).
+
+[
+  uuid(49ADD8E9-8A46-53BE-BC8A-336235D9B8C9),
+  version(1.0)
+
+]
+library MCMTTelescope
+{
+
+  importlib("stdole2.tlb");
+
+  interface ITelescope;
+  interface IStateValue;
+  interface IStateValueCollection;
+  interface IAxisRates;
+  interface ITrackingRates;
+  coclass Telescope;
+
+
+  [
+    uuid(2F8EE2A7-4DE6-4B7D-851A-33CCAB76184A)
+  ]
+  enum DriveRates
+  {
+    driveSidereal = 0,
+    driveLunar = 1,
+    driveSolar = 2,
+    driveKing = 3
+  };
+
+  [
+    uuid(CDA86FA4-55DA-5506-923A-3382F72BFBEA),
+    version(1.0),
+    dual,
+    oleautomation
+  ]
+  interface ITelescope: IDispatch
+  {
+    [propget, id(0x00000065)]
+    HRESULT _stdcall Connected([out, retval] VARIANT_BOOL* Value);
+    [propput, id(0x00000065)]
+    HRESULT _stdcall Connected([in] VARIANT_BOOL Value);
+    [propget, id(0x00000066)]
+    HRESULT _stdcall Connecting([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x00000067)]
+    HRESULT _stdcall DeviceState([out, retval]  IDispatch** Value);
+    [propget, id(0x00000068)]
+    HRESULT _stdcall Name([out, retval] BSTR* Value);
+    [propget, id(0x00000069)]
+    HRESULT _stdcall Description([out, retval] BSTR* Value);
+    [propget, id(0x0000006A)]
+    HRESULT _stdcall DriverInfo([out, retval] BSTR* Value);
+    [propget, id(0x0000006B)]
+    HRESULT _stdcall DriverVersion([out, retval] BSTR* Value);
+    [propget, id(0x0000006C)]
+    HRESULT _stdcall InterfaceVersion([out, retval] short* Value);
+    [propget, id(0x0000006D)]
+    HRESULT _stdcall SupportedActions([out, retval]  IDispatch** Value);
+    [propget, id(0x0000006E)]
+    HRESULT _stdcall RightAscension([out, retval] double* Value);
+    [propget, id(0x0000006F)]
+    HRESULT _stdcall Declination([out, retval] double* Value);
+    [propget, id(0x00000070)]
+    HRESULT _stdcall SiderealTime([out, retval] double* Value);
+    [propget, id(0x00000071)]
+    HRESULT _stdcall Tracking([out, retval] VARIANT_BOOL* Value);
+    [propput, id(0x00000071)]
+    HRESULT _stdcall Tracking([in] VARIANT_BOOL Value);
+    [propget, id(0x00000072)]
+    HRESULT _stdcall UTCDate([out, retval] DATE* Value);
+    [propput, id(0x00000072)]
+    HRESULT _stdcall UTCDate([in] DATE Value);
+    [propget, id(0x00000073)]
+    HRESULT _stdcall Slewing([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x00000074)]
+    HRESULT _stdcall AtHome([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x00000075)]
+    HRESULT _stdcall AtPark([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x00000076)]
+    HRESULT _stdcall EquatorialSystem([out, retval] long* Value);
+    [propget, id(0x00000077)]
+    HRESULT _stdcall AlignmentMode([out, retval] long* Value);
+    [propget, id(0x00000078)]
+    HRESULT _stdcall SiteLatitude([out, retval] double* Value);
+    [propput, id(0x00000078)]
+    HRESULT _stdcall SiteLatitude([in] double Value);
+    [propget, id(0x00000079)]
+    HRESULT _stdcall SiteLongitude([out, retval] double* Value);
+    [propput, id(0x00000079)]
+    HRESULT _stdcall SiteLongitude([in] double Value);
+    [propget, id(0x0000007A)]
+    HRESULT _stdcall TrackingRate([out, retval] long* Value);
+    [propput, id(0x0000007A)]
+    HRESULT _stdcall TrackingRate([in] long Value);
+    [propget, id(0x0000007B)]
+    HRESULT _stdcall TrackingRates([out, retval]  IDispatch** Value);
+    [propget, id(0x0000007C)]
+    HRESULT _stdcall RightAscensionRate([out, retval] double* Value);
+    [propput, id(0x0000007C)]
+    HRESULT _stdcall RightAscensionRate([in] double Value);
+    [propget, id(0x0000007D)]
+    HRESULT _stdcall DeclinationRate([out, retval] double* Value);
+    [propput, id(0x0000007D)]
+    HRESULT _stdcall DeclinationRate([in] double Value);
+    [propget, id(0x0000007E)]
+    HRESULT _stdcall CanSetTracking([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x0000007F)]
+    HRESULT _stdcall CanFindHome([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x00000080)]
+    HRESULT _stdcall CanPark([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x00000081)]
+    HRESULT _stdcall CanPulseGuide([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x00000082)]
+    HRESULT _stdcall CanSetPark([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x00000083)]
+    HRESULT _stdcall CanSlew([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x00000084)]
+    HRESULT _stdcall CanSlewAsync([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x00000085)]
+    HRESULT _stdcall CanSync([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x00000086)]
+    HRESULT _stdcall CanUnpark([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x00000087)]
+    HRESULT _stdcall CanSetDeclinationRate([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x00000088)]
+    HRESULT _stdcall CanSetGuideRates([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x00000089)]
+    HRESULT _stdcall CanSetPierSide([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x0000008A)]
+    HRESULT _stdcall CanSetRightAscensionRate([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x0000008B)]
+    HRESULT _stdcall CanSlewAltAz([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x0000008C)]
+    HRESULT _stdcall CanSlewAltAzAsync([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x0000008D)]
+    HRESULT _stdcall CanSyncAltAz([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x0000008E)]
+    HRESULT _stdcall Altitude([out, retval] double* Value);
+    [propget, id(0x0000008F)]
+    HRESULT _stdcall Azimuth([out, retval] double* Value);
+    [propget, id(0x00000090)]
+    HRESULT _stdcall ApertureDiameter([out, retval] double* Value);
+    [propget, id(0x00000091)]
+    HRESULT _stdcall ApertureArea([out, retval] double* Value);
+    [propget, id(0x00000092)]
+    HRESULT _stdcall FocalLength([out, retval] double* Value);
+    [propget, id(0x00000093)]
+    HRESULT _stdcall SiteElevation([out, retval] double* Value);
+    [propput, id(0x00000093)]
+    HRESULT _stdcall SiteElevation([in] double Value);
+    [propget, id(0x00000094)]
+    HRESULT _stdcall TargetDeclination([out, retval] double* Value);
+    [propput, id(0x00000094)]
+    HRESULT _stdcall TargetDeclination([in] double Value);
+    [propget, id(0x00000095)]
+    HRESULT _stdcall TargetRightAscension([out, retval] double* Value);
+    [propput, id(0x00000095)]
+    HRESULT _stdcall TargetRightAscension([in] double Value);
+    [propget, id(0x00000096)]
+    HRESULT _stdcall GuideRateDeclination([out, retval] double* Value);
+    [propput, id(0x00000096)]
+    HRESULT _stdcall GuideRateDeclination([in] double Value);
+    [propget, id(0x00000097)]
+    HRESULT _stdcall GuideRateRightAscension([out, retval] double* Value);
+    [propput, id(0x00000097)]
+    HRESULT _stdcall GuideRateRightAscension([in] double Value);
+    [propget, id(0x00000098)]
+    HRESULT _stdcall SlewSettleTime([out, retval] short* Value);
+    [propput, id(0x00000098)]
+    HRESULT _stdcall SlewSettleTime([in] short Value);
+    [propget, id(0x00000099)]
+    HRESULT _stdcall DoesRefraction([out, retval] VARIANT_BOOL* Value);
+    [propput, id(0x00000099)]
+    HRESULT _stdcall DoesRefraction([in] VARIANT_BOOL Value);
+    [propget, id(0x0000009A)]
+    HRESULT _stdcall IsPulseGuiding([out, retval] VARIANT_BOOL* Value);
+    [propget, id(0x0000009B)]
+    HRESULT _stdcall SideOfPier([out, retval] long* Value);
+    [propput, id(0x0000009B)]
+    HRESULT _stdcall SideOfPier([in] long Value);
+    [id(0x0000009C)]
+    HRESULT _stdcall Connect(void);
+    [id(0x0000009D)]
+    HRESULT _stdcall Disconnect(void);
+    [id(0x0000009E)]
+    HRESULT _stdcall SetupDialog(void);
+    [id(0x0000009F)]
+    HRESULT _stdcall Dispose(void);
+    [id(0x000000A0)]
+    HRESULT _stdcall Action([in] BSTR ActionName, [in] BSTR ActionParameters, [out, retval] BSTR* Value);
+    [id(0x000000A1)]
+    HRESULT _stdcall CommandBlind([in] BSTR Command, [in] VARIANT_BOOL Raw);
+    [id(0x000000A2)]
+    HRESULT _stdcall CommandBool([in] BSTR Command, [in] VARIANT_BOOL Raw, [out, retval] VARIANT_BOOL* Value);
+    [id(0x000000A3)]
+    HRESULT _stdcall CommandString([in] BSTR Command, [in] VARIANT_BOOL Raw, [out, retval] BSTR* Value);
+    [id(0x000000A4)]
+    HRESULT _stdcall AxisRates([in] long Axis, [out, retval]  IDispatch** Value);
+    [id(0x000000A5)]
+    HRESULT _stdcall CanMoveAxis([in] long Axis, [out, retval] VARIANT_BOOL* Value);
+    [id(0x000000A6)]
+    HRESULT _stdcall DestinationSideOfPier([in] double RightAscension, [in] double Declination, [out, retval] long* Value);
+    [id(0x000000A7)]
+    HRESULT _stdcall MoveAxis([in] long Axis, [in] double Rate);
+    [id(0x000000A8)]
+    HRESULT _stdcall PulseGuide([in] long Direction, [in] long Duration);
+    [id(0x000000A9)]
+    HRESULT _stdcall AbortSlew(void);
+    [id(0x000000AA)]
+    HRESULT _stdcall FindHome(void);
+    [id(0x000000AB)]
+    HRESULT _stdcall Park(void);
+    [id(0x000000AC)]
+    HRESULT _stdcall Unpark(void);
+    [id(0x000000AD)]
+    HRESULT _stdcall SetPark(void);
+    [id(0x000000AE)]
+    HRESULT _stdcall SlewToTarget(void);
+    [id(0x000000AF)]
+    HRESULT _stdcall SlewToTargetAsync(void);
+    [id(0x000000B0)]
+    HRESULT _stdcall SyncToTarget(void);
+    [id(0x000000B1)]
+    HRESULT _stdcall SlewToCoordinates([in] double RightAscension, [in] double Declination);
+    [id(0x000000B2)]
+    HRESULT _stdcall SlewToCoordinatesAsync([in] double RightAscension, [in] double Declination);
+    [id(0x000000B3)]
+    HRESULT _stdcall SyncToCoordinates([in] double RightAscension, [in] double Declination);
+    [id(0x000000B4)]
+    HRESULT _stdcall SlewToAltAz([in] double Azimuth, [in] double Altitude);
+    [id(0x000000B5)]
+    HRESULT _stdcall SlewToAltAzAsync([in] double Azimuth, [in] double Altitude);
+    [id(0x000000B6)]
+    HRESULT _stdcall SyncToAltAz([in] double Azimuth, [in] double Altitude);
+  };
+
+  [
+    uuid(89D93494-0CCF-5EC8-8BEA-ABD8AD5D7F45),
+    version(1.0),
+    dual,
+    oleautomation
+  ]
+  interface IStateValue: IDispatch
+  {
+    [propget, id(0x00000001)]
+    HRESULT _stdcall Name([out, retval] BSTR* Value);
+    [propget, id(0x00000000)]
+    HRESULT _stdcall Value([out, retval] VARIANT* Value);
+  };
+
+  [
+    uuid(AF5A8E4D-BC9B-51C3-8DA0-9797ED776979),
+    version(1.0),
+    dual,
+    oleautomation
+  ]
+  interface IStateValueCollection: IDispatch
+  {
+    [propget, id(0x00000000)]
+    HRESULT _stdcall Item([in] long Index, [out, retval]  IDispatch** Value);
+    [propget, id(0x00000001)]
+    HRESULT _stdcall Count([out, retval] long* Value);
+    [propget, id(0xFFFFFFFC)]
+    HRESULT _stdcall _NewEnum([out, retval]  IUnknown** Value);
+  };
+
+  [
+    uuid(CF947ACA-1D4E-5A84-806C-BBE4CC90DD45),
+    version(1.0),
+    dual,
+    oleautomation
+  ]
+  interface IAxisRates: IDispatch
+  {
+    [propget, id(0x00000000)]
+    HRESULT _stdcall Item([in] long Index, [out, retval]  IDispatch** Value);
+    [propget, id(0x00000001)]
+    HRESULT _stdcall Count([out, retval] long* Value);
+    [propget, id(0xFFFFFFFC)]
+    HRESULT _stdcall _NewEnum([out, retval]  IUnknown** Value);
+    [id(0x00000002)]
+    HRESULT _stdcall Dispose(void);
+  };
+
+  [
+    uuid(40FACD23-A495-5552-B272-9B82DD86D29C),
+    version(1.0),
+    dual,
+    oleautomation
+  ]
+  interface ITrackingRates: IDispatch
+  {
+    [propget, id(0x00000000)]
+    HRESULT _stdcall Item([in] long Index, [out, retval] long* Value);
+    [propget, id(0x00000001)]
+    HRESULT _stdcall Count([out, retval] long* Value);
+    [propget, id(0xFFFFFFFC)]
+    HRESULT _stdcall _NewEnum([out, retval]  IUnknown** Value);
+    [id(0x00000002)]
+    HRESULT _stdcall Dispose(void);
+  };
+
+  [
+    uuid(387DF9EE-4A5F-5BE1-845A-0890BDCAE3E1),
+    version(1.0)
+  ]
+  coclass Telescope
+  {
+    [default] interface ITelescope;
+  };
+
+};

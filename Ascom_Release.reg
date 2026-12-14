@@ -1,0 +1,26 @@
+Windows Registry Editor Version 5.00
+
+[HKEY_CLASSES_ROOT\TypeLib\{49ADD8E9-8A46-53BE-BC8A-336235D9B8C9}\1.0\0\win32]
+@="C:\Program Files (x86)\Common Files\ASCOM\Telescope\MCMTTelescope.exe"
+
+[HKEY_CLASSES_ROOT\WOW6432Node\CLSID\{387DF9EE-4A5F-5BE1-845A-0890BDCAE3E1}\LocalServer32]
+@="C:\Program Files (x86)\Common Files\ASCOM\Telescope\MCMTTelescope.exe"
+
+[HKEY_CLASSES_ROOT\WOW6432Node\TypeLib\{49ADD8E9-8A46-53BE-BC8A-336235D9B8C9}\1.0\0\win32]
+@="C:\Program Files (x86)\Common Files\ASCOM\Telescope\MCMTTelescope.exe"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\TypeLib\{49ADD8E9-8A46-53BE-BC8A-336235D9B8C9}\1.0\0\win32]
+@="C:\Program Files (x86)\Common Files\ASCOM\Telescope\MCMTTelescope.exe"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\WOW6432Node\CLSID\{387DF9EE-4A5F-5BE1-845A-0890BDCAE3E1}\LocalServer32]
+@="C:\Program Files (x86)\Common Files\ASCOM\Telescope\MCMTTelescope.exe"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\WOW6432Node\TypeLib\{49ADD8E9-8A46-53BE-BC8A-336235D9B8C9}\1.0\0\win32]
+@="C:\Program Files (x86)\Common Files\ASCOM\Telescope\MCMTTelescope.exe"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Classes\CLSID\{387DF9EE-4A5F-5BE1-845A-0890BDCAE3E1}\LocalServer32]
+@="C:\Program Files (x86)\Common Files\ASCOM\Telescope\MCMTTelescope.exe"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Classes\TypeLib\{49ADD8E9-8A46-53BE-BC8A-336235D9B8C9}\1.0\0\win32]
+@="C:\Program Files (x86)\Common Files\ASCOM\Telescope\MCMTTelescope.exe"
+

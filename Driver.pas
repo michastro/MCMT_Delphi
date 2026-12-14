@@ -1,0 +1,732 @@
+unit Driver;
+
+{$WARN SYMBOL_PLATFORM OFF}
+
+interface
+
+uses
+  Winapi.Windows, Winapi.ActiveX, System.SysUtils, System.Classes, System.DateUtils,
+  System.Variants, System.Win.ComObj, System.Win.ComServ, Vcl.Dialogs,
+  MCMTTelescope_TLB, StdVcl;
+
+type
+  TTelescope = class(TAutoObject, ITelescope)
+  private
+    FConnected: Boolean;
+    FConnecting: Boolean;
+    FError: string;
+    procedure CheckConnected;
+    procedure SetConnected(Value: Boolean);
+    procedure StartConnection(Value: Boolean);
+    function BuildDeviceState: IDispatch;
+  protected
+    function Get_Connected: WordBool; safecall;
+    procedure Set_Connected(Value: WordBool); safecall;
+    function Get_Connecting: WordBool; safecall;
+    function Get_DeviceState: IDispatch; safecall;
+    function Get_Name: WideString; safecall;
+    function Get_Description: WideString; safecall;
+    function Get_DriverInfo: WideString; safecall;
+    function Get_DriverVersion: WideString; safecall;
+    function Get_InterfaceVersion: Smallint; safecall;
+    function Get_SupportedActions: IDispatch; safecall;
+    function Get_RightAscension: Double; safecall;
+    function Get_Declination: Double; safecall;
+    function Get_SiderealTime: Double; safecall;
+    function Get_Tracking: WordBool; safecall;
+    procedure Set_Tracking(Value: WordBool); safecall;
+    function Get_UTCDate: TDateTime; safecall;
+    procedure Set_UTCDate(Value: TDateTime); safecall;
+    function Get_Slewing: WordBool; safecall;
+    function Get_AtHome: WordBool; safecall;
+    function Get_AtPark: WordBool; safecall;
+    function Get_EquatorialSystem: Integer; safecall;
+    function Get_AlignmentMode: Integer; safecall;
+    function Get_SiteLatitude: Double; safecall;
+    procedure Set_SiteLatitude(Value: Double); safecall;
+    function Get_SiteLongitude: Double; safecall;
+    procedure Set_SiteLongitude(Value: Double); safecall;
+    function Get_TrackingRate: Integer; safecall;
+    procedure Set_TrackingRate(Value: Integer); safecall;
+    function Get_TrackingRates: IDispatch; safecall;
+    function Get_RightAscensionRate: Double; safecall;
+    procedure Set_RightAscensionRate(Value: Double); safecall;
+    function Get_DeclinationRate: Double; safecall;
+    procedure Set_DeclinationRate(Value: Double); safecall;
+    function Get_CanSetTracking: WordBool; safecall;
+    function Get_CanFindHome: WordBool; safecall;
+    function Get_CanPark: WordBool; safecall;
+    function Get_CanPulseGuide: WordBool; safecall;
+    function Get_CanSetPark: WordBool; safecall;
+    function Get_CanSlew: WordBool; safecall;
+    function Get_CanSlewAsync: WordBool; safecall;
+    function Get_CanSync: WordBool; safecall;
+    function Get_CanUnpark: WordBool; safecall;
+    function Get_CanSetDeclinationRate: WordBool; safecall;
+    function Get_CanSetGuideRates: WordBool; safecall;
+    function Get_CanSetPierSide: WordBool; safecall;
+    function Get_CanSetRightAscensionRate: WordBool; safecall;
+    function Get_CanSlewAltAz: WordBool; safecall;
+    function Get_CanSlewAltAzAsync: WordBool; safecall;
+    function Get_CanSyncAltAz: WordBool; safecall;
+    function Get_Altitude: Double; safecall;
+    function Get_Azimuth: Double; safecall;
+    function Get_ApertureDiameter: Double; safecall;
+    function Get_ApertureArea: Double; safecall;
+    function Get_FocalLength: Double; safecall;
+    function Get_SiteElevation: Double; safecall;
+    procedure Set_SiteElevation(Value: Double); safecall;
+    function Get_TargetDeclination: Double; safecall;
+    procedure Set_TargetDeclination(Value: Double); safecall;
+    function Get_TargetRightAscension: Double; safecall;
+    procedure Set_TargetRightAscension(Value: Double); safecall;
+    function Get_GuideRateDeclination: Double; safecall;
+    procedure Set_GuideRateDeclination(Value: Double); safecall;
+    function Get_GuideRateRightAscension: Double; safecall;
+    procedure Set_GuideRateRightAscension(Value: Double); safecall;
+    function Get_SlewSettleTime: Smallint; safecall;
+    procedure Set_SlewSettleTime(Value: Smallint); safecall;
+    function Get_DoesRefraction: WordBool; safecall;
+    procedure Set_DoesRefraction(Value: WordBool); safecall;
+    function Get_IsPulseGuiding: WordBool; safecall;
+    function Get_SideOfPier: Integer; safecall;
+    procedure Set_SideOfPier(Value: Integer); safecall;
+    procedure Connect; safecall;
+    procedure Disconnect; safecall;
+    procedure SetupDialog; safecall;
+    procedure Dispose; safecall;
+    function Action(const ActionName: WideString; const ActionParameters: WideString): WideString; safecall;
+    procedure CommandBlind(const Command: WideString; Raw: WordBool); safecall;
+    function CommandBool(const Command: WideString; Raw: WordBool): WordBool; safecall;
+    function CommandString(const Command: WideString; Raw: WordBool): WideString; safecall;
+    function AxisRates(Axis: Integer): IDispatch; safecall;
+    function CanMoveAxis(Axis: Integer): WordBool; safecall;
+    function DestinationSideOfPier(RightAscension: Double; Declination: Double): Integer; safecall;
+    procedure MoveAxis(Axis: Integer; Rate: Double); safecall;
+    procedure PulseGuide(Direction: Integer; Duration: Integer); safecall;
+    procedure AbortSlew; safecall;
+    procedure FindHome; safecall;
+    procedure Park; safecall;
+    procedure Unpark; safecall;
+    procedure SetPark; safecall;
+    procedure SlewToTarget; safecall;
+    procedure SlewToTargetAsync; safecall;
+    procedure SyncToTarget; safecall;
+    procedure SlewToCoordinates(RightAscension: Double; Declination: Double); safecall;
+    procedure SlewToCoordinatesAsync(RightAscension: Double; Declination: Double); safecall;
+    procedure SyncToCoordinates(RightAscension: Double; Declination: Double); safecall;
+    procedure SlewToAltAz(Azimuth: Double; Altitude: Double); safecall;
+    procedure SlewToAltAzAsync(Azimuth: Double; Altitude: Double); safecall;
+    procedure SyncToAltAz(Azimuth: Double; Altitude: Double); safecall;
+  public
+    destructor Destroy; override;
+  end;
+
+  // inscrit le pilote dans le Chooser ASCOM lors du /regserver
+  TTelescopeFactory = class(TAutoObjectFactory)
+  public
+    procedure UpdateRegistry(Register: Boolean); override;
+  end;
+
+implementation
+
+uses
+  uMount, uCollections;
+
+const
+  E_NOT_IMPL        = HRESULT($80040400);
+  E_INVALID_VALUE   = HRESULT($80040401);
+  E_NOT_CONNECTED   = HRESULT($80040407);
+  E_INVALID_OP      = HRESULT($8004040B);
+  E_ACTION_NOT_IMPL = HRESULT($8004040C);
+  E_DRIVER          = HRESULT($80040500);
+
+procedure Fail(const Msg: string; Code: HRESULT);
+begin
+  raise EOleSysError.Create(Msg, Code, 0);
+end;
+
+procedure NotImpl(const Member: string);
+begin
+  Fail(Member + ' : non disponible', E_NOT_IMPL);
+end;
+
+destructor TTelescope.Destroy;
+begin
+  // client parti sans se deconnecter
+  if FConnected then Mount.Close;
+  inherited;
+end;
+
+procedure TTelescope.CheckConnected;
+begin
+  if not FConnected then
+    Fail('Pilote non connecte', E_NOT_CONNECTED);
+end;
+
+procedure TTelescope.SetConnected(Value: Boolean);
+begin
+  if Value = FConnected then Exit;
+  if Value then Mount.Open else Mount.Close;
+  FConnected := Value;
+end;
+
+procedure TTelescope.StartConnection(Value: Boolean);
+var
+  Guard: ITelescope;
+begin
+  if FConnecting then
+    Fail('Connexion deja en cours', E_INVALID_OP);
+  FError := '';
+  FConnecting := True;
+  Guard := Self;   // garde l'objet en vie pendant le thread
+  TThread.CreateAnonymousThread(
+    procedure
+    begin
+      try
+        try
+          SetConnected(Value);
+        except
+          on E: Exception do FError := E.Message;
+        end;
+      finally
+        FConnecting := False;
+        Guard := nil;
+      end;
+    end).Start;
+end;
+
+function TTelescope.BuildDeviceState: IDispatch;
+var
+  L: TStateList;
+begin
+  L := TStateList.Create;
+  Result := L as IDispatch;
+  if not FConnected then Exit;   // rien de connu : liste vide
+
+  L.Add('RightAscension', Mount.RightAscension);
+  L.Add('Declination', Mount.Declination);
+  L.Add('SiderealTime', Mount.SiderealTime);
+  L.Add('Tracking', Mount.Tracking);
+  L.Add('Slewing', False);
+  L.Add('AtHome', False);
+  L.Add('AtPark', False);
+  L.Add('UTCDate', Get_UTCDate);
+  L.Add('TimeStamp', Now);
+end;
+
+function TTelescope.Get_Connected: WordBool;
+begin
+  Result := FConnected;
+end;
+
+procedure TTelescope.Set_Connected(Value: WordBool);
+begin
+  SetConnected(Value);
+end;
+
+function TTelescope.Get_Connecting: WordBool;
+begin
+  if FError <> '' then Fail(FError, E_DRIVER);
+  Result := FConnecting;
+end;
+
+function TTelescope.Get_DeviceState: IDispatch;
+begin
+  Result := BuildDeviceState;
+end;
+
+function TTelescope.Get_Name: WideString;
+begin
+  Result := 'MCMT Telescope';
+end;
+
+function TTelescope.Get_Description: WideString;
+begin
+  Result := 'Monture MCMT (squelette simule)';
+end;
+
+function TTelescope.Get_DriverInfo: WideString;
+begin
+  Result := 'Pilote ASCOM MCMT en Delphi';
+end;
+
+function TTelescope.Get_DriverVersion: WideString;
+begin
+  Result := '1.0';
+end;
+
+function TTelescope.Get_InterfaceVersion: Smallint;
+begin
+  Result := 4;
+end;
+
+function TTelescope.Get_SupportedActions: IDispatch;
+begin
+  Result := CreateOleObject('System.Collections.ArrayList');
+end;
+
+function TTelescope.Get_RightAscension: Double;
+begin
+  CheckConnected; Result := Mount.RightAscension;
+end;
+
+function TTelescope.Get_Declination: Double;
+begin
+  CheckConnected; Result := Mount.Declination;
+end;
+
+function TTelescope.Get_SiderealTime: Double;
+begin
+  CheckConnected; Result := Mount.SiderealTime;
+end;
+
+function TTelescope.Get_Tracking: WordBool;
+begin
+  CheckConnected; Result := Mount.Tracking;
+end;
+
+procedure TTelescope.Set_Tracking(Value: WordBool);
+begin
+  CheckConnected; Mount.Tracking := Value;
+end;
+
+function TTelescope.Get_UTCDate: TDateTime;
+begin
+  CheckConnected; Result := TTimeZone.Local.ToUniversalTime(Now);
+end;
+
+procedure TTelescope.Set_UTCDate(Value: TDateTime);
+begin
+  NotImpl('UTCDate');
+end;
+
+function TTelescope.Get_Slewing: WordBool;
+begin
+  CheckConnected; Result := False;
+end;
+
+function TTelescope.Get_AtHome: WordBool;
+begin
+  CheckConnected; Result := False;
+end;
+
+function TTelescope.Get_AtPark: WordBool;
+begin
+  CheckConnected; Result := False;
+end;
+
+function TTelescope.Get_EquatorialSystem: Integer;
+begin
+  CheckConnected; Result := 1;
+end;
+
+function TTelescope.Get_AlignmentMode: Integer;
+begin
+  CheckConnected; Result := 2;
+end;
+
+function TTelescope.Get_SiteLatitude: Double;
+begin
+  CheckConnected; Result := SITE_LATITUDE;
+end;
+
+procedure TTelescope.Set_SiteLatitude(Value: Double);
+begin
+  NotImpl('SiteLatitude');
+end;
+
+function TTelescope.Get_SiteLongitude: Double;
+begin
+  CheckConnected; Result := SITE_LONGITUDE;
+end;
+
+procedure TTelescope.Set_SiteLongitude(Value: Double);
+begin
+  NotImpl('SiteLongitude');
+end;
+
+function TTelescope.Get_TrackingRate: Integer;
+begin
+  CheckConnected;
+  Result := 0;
+end;
+
+procedure TTelescope.Set_TrackingRate(Value: Integer);
+begin
+  CheckConnected;
+  if Value <> 0 then Fail('Seul le suivi sideral est disponible', E_INVALID_VALUE);
+end;
+
+function TTelescope.Get_TrackingRates: IDispatch;
+begin
+  Result := TTrackingRates.Create as IDispatch;
+end;
+
+function TTelescope.Get_RightAscensionRate: Double;
+begin
+  CheckConnected; Result := 0;
+end;
+
+procedure TTelescope.Set_RightAscensionRate(Value: Double);
+begin
+  NotImpl('RightAscensionRate');
+end;
+
+function TTelescope.Get_DeclinationRate: Double;
+begin
+  CheckConnected; Result := 0;
+end;
+
+procedure TTelescope.Set_DeclinationRate(Value: Double);
+begin
+  NotImpl('DeclinationRate');
+end;
+
+function TTelescope.Get_CanSetTracking: WordBool;
+begin
+  CheckConnected; Result := True;
+end;
+
+function TTelescope.Get_CanFindHome: WordBool;
+begin
+  CheckConnected; Result := False;
+end;
+
+function TTelescope.Get_CanPark: WordBool;
+begin
+  CheckConnected; Result := False;
+end;
+
+function TTelescope.Get_CanPulseGuide: WordBool;
+begin
+  CheckConnected; Result := False;
+end;
+
+function TTelescope.Get_CanSetPark: WordBool;
+begin
+  CheckConnected; Result := False;
+end;
+
+function TTelescope.Get_CanSlew: WordBool;
+begin
+  CheckConnected; Result := False;
+end;
+
+function TTelescope.Get_CanSlewAsync: WordBool;
+begin
+  CheckConnected; Result := False;
+end;
+
+function TTelescope.Get_CanSync: WordBool;
+begin
+  CheckConnected; Result := False;
+end;
+
+function TTelescope.Get_CanUnpark: WordBool;
+begin
+  CheckConnected; Result := False;
+end;
+
+function TTelescope.Get_CanSetDeclinationRate: WordBool;
+begin
+  CheckConnected; Result := False;
+end;
+
+function TTelescope.Get_CanSetGuideRates: WordBool;
+begin
+  CheckConnected; Result := False;
+end;
+
+function TTelescope.Get_CanSetPierSide: WordBool;
+begin
+  CheckConnected; Result := False;
+end;
+
+function TTelescope.Get_CanSetRightAscensionRate: WordBool;
+begin
+  CheckConnected; Result := False;
+end;
+
+function TTelescope.Get_CanSlewAltAz: WordBool;
+begin
+  CheckConnected; Result := False;
+end;
+
+function TTelescope.Get_CanSlewAltAzAsync: WordBool;
+begin
+  CheckConnected; Result := False;
+end;
+
+function TTelescope.Get_CanSyncAltAz: WordBool;
+begin
+  CheckConnected; Result := False;
+end;
+
+function TTelescope.Get_Altitude: Double;
+begin
+  NotImpl('Altitude');
+end;
+
+function TTelescope.Get_Azimuth: Double;
+begin
+  NotImpl('Azimuth');
+end;
+
+function TTelescope.Get_ApertureDiameter: Double;
+begin
+  NotImpl('ApertureDiameter');
+end;
+
+function TTelescope.Get_ApertureArea: Double;
+begin
+  NotImpl('ApertureArea');
+end;
+
+function TTelescope.Get_FocalLength: Double;
+begin
+  NotImpl('FocalLength');
+end;
+
+function TTelescope.Get_SiteElevation: Double;
+begin
+  NotImpl('SiteElevation');
+end;
+
+procedure TTelescope.Set_SiteElevation(Value: Double);
+begin
+  NotImpl('SiteElevation');
+end;
+
+function TTelescope.Get_TargetDeclination: Double;
+begin
+  NotImpl('TargetDeclination');
+end;
+
+procedure TTelescope.Set_TargetDeclination(Value: Double);
+begin
+  NotImpl('TargetDeclination');
+end;
+
+function TTelescope.Get_TargetRightAscension: Double;
+begin
+  NotImpl('TargetRightAscension');
+end;
+
+procedure TTelescope.Set_TargetRightAscension(Value: Double);
+begin
+  NotImpl('TargetRightAscension');
+end;
+
+function TTelescope.Get_GuideRateDeclination: Double;
+begin
+  NotImpl('GuideRateDeclination');
+end;
+
+procedure TTelescope.Set_GuideRateDeclination(Value: Double);
+begin
+  NotImpl('GuideRateDeclination');
+end;
+
+function TTelescope.Get_GuideRateRightAscension: Double;
+begin
+  NotImpl('GuideRateRightAscension');
+end;
+
+procedure TTelescope.Set_GuideRateRightAscension(Value: Double);
+begin
+  NotImpl('GuideRateRightAscension');
+end;
+
+function TTelescope.Get_SlewSettleTime: Smallint;
+begin
+  NotImpl('SlewSettleTime');
+end;
+
+procedure TTelescope.Set_SlewSettleTime(Value: Smallint);
+begin
+  NotImpl('SlewSettleTime');
+end;
+
+function TTelescope.Get_DoesRefraction: WordBool;
+begin
+  NotImpl('DoesRefraction');
+end;
+
+procedure TTelescope.Set_DoesRefraction(Value: WordBool);
+begin
+  NotImpl('DoesRefraction');
+end;
+
+function TTelescope.Get_IsPulseGuiding: WordBool;
+begin
+  NotImpl('IsPulseGuiding');
+end;
+
+function TTelescope.Get_SideOfPier: Integer;
+begin
+  NotImpl('SideOfPier');
+end;
+
+procedure TTelescope.Set_SideOfPier(Value: Integer);
+begin
+  NotImpl('SideOfPier');
+end;
+
+procedure TTelescope.Connect;
+begin
+  StartConnection(True);
+end;
+
+procedure TTelescope.Disconnect;
+begin
+  StartConnection(False);
+end;
+
+procedure TTelescope.SetupDialog;
+begin
+  ShowMessage('Aucun reglage pour le moment');
+end;
+
+procedure TTelescope.Dispose;
+begin
+  // rien : la duree de vie est geree par COM
+end;
+
+function TTelescope.Action(const ActionName: WideString; const ActionParameters: WideString): WideString;
+begin
+  Fail('Action non disponible : ' + ActionName, E_ACTION_NOT_IMPL);
+end;
+
+procedure TTelescope.CommandBlind(const Command: WideString; Raw: WordBool);
+begin
+  NotImpl('CommandBlind');
+end;
+
+function TTelescope.CommandBool(const Command: WideString; Raw: WordBool): WordBool;
+begin
+  NotImpl('CommandBool');
+end;
+
+function TTelescope.CommandString(const Command: WideString; Raw: WordBool): WideString;
+begin
+  NotImpl('CommandString');
+end;
+
+function TTelescope.AxisRates(Axis: Integer): IDispatch;
+begin
+  Result := TAxisRates.Create as IDispatch;
+end;
+
+function TTelescope.CanMoveAxis(Axis: Integer): WordBool;
+begin
+  CheckConnected; Result := False;
+end;
+
+function TTelescope.DestinationSideOfPier(RightAscension: Double; Declination: Double): Integer;
+begin
+  NotImpl('DestinationSideOfPier');
+end;
+
+procedure TTelescope.MoveAxis(Axis: Integer; Rate: Double);
+begin
+  NotImpl('MoveAxis');
+end;
+
+procedure TTelescope.PulseGuide(Direction: Integer; Duration: Integer);
+begin
+  NotImpl('PulseGuide');
+end;
+
+procedure TTelescope.AbortSlew;
+begin
+  NotImpl('AbortSlew');
+end;
+
+procedure TTelescope.FindHome;
+begin
+  NotImpl('FindHome');
+end;
+
+procedure TTelescope.Park;
+begin
+  NotImpl('Park');
+end;
+
+procedure TTelescope.Unpark;
+begin
+  NotImpl('Unpark');
+end;
+
+procedure TTelescope.SetPark;
+begin
+  NotImpl('SetPark');
+end;
+
+procedure TTelescope.SlewToTarget;
+begin
+  NotImpl('SlewToTarget');
+end;
+
+procedure TTelescope.SlewToTargetAsync;
+begin
+  NotImpl('SlewToTargetAsync');
+end;
+
+procedure TTelescope.SyncToTarget;
+begin
+  NotImpl('SyncToTarget');
+end;
+
+procedure TTelescope.SlewToCoordinates(RightAscension: Double; Declination: Double);
+begin
+  NotImpl('SlewToCoordinates');
+end;
+
+procedure TTelescope.SlewToCoordinatesAsync(RightAscension: Double; Declination: Double);
+begin
+  NotImpl('SlewToCoordinatesAsync');
+end;
+
+procedure TTelescope.SyncToCoordinates(RightAscension: Double; Declination: Double);
+begin
+  NotImpl('SyncToCoordinates');
+end;
+
+procedure TTelescope.SlewToAltAz(Azimuth: Double; Altitude: Double);
+begin
+  NotImpl('SlewToAltAz');
+end;
+
+procedure TTelescope.SlewToAltAzAsync(Azimuth: Double; Altitude: Double);
+begin
+  NotImpl('SlewToAltAzAsync');
+end;
+
+procedure TTelescope.SyncToAltAz(Azimuth: Double; Altitude: Double);
+begin
+  NotImpl('SyncToAltAz');
+end;
+
+procedure TTelescopeFactory.UpdateRegistry(Register: Boolean);
+var
+  Profile: OleVariant;
+begin
+  if Register then
+    inherited UpdateRegistry(Register);
+
+  Profile := CreateOleObject('ASCOM.Utilities.Profile');
+  Profile.DeviceType := 'Telescope';
+  if Register then
+    Profile.Register(ProgID, 'MCMT Telescope')
+  else
+    Profile.Unregister(ProgID);
+
+  if not Register then
+    inherited UpdateRegistry(Register);
+end;
+
+initialization
+  TTelescopeFactory.Create(ComServer, TTelescope, Class_Telescope,
+    ciMultiInstance, tmApartment);
+end.

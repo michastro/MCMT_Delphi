@@ -1,0 +1,21 @@
+Pilote ASCOM ITelescopeV4 en Delphi (serveur local) - squelette
+NON COMPILE : genere sans Delphi, des retouches sont possibles.
+
+Prerequis : Delphi recent, ASCOM Platform 7.
+
+1. Ouvrir MCMTTelescope.dpr.
+2. Ajouter MCMTTelescope.ridl au projet (Projet > Ajouter au projet).
+3. Ouvrir le .ridl dans l'editeur de bibliotheque de types, puis actualiser /
+   enregistrer : cela genere MCMTTelescope_TLB.pas.
+4. Compiler en Win32.
+5. Dans une invite de commandes administrateur : MCMTTelescope.exe /regserver
+   (desinscription : /unregserver).
+6. Tester avec Conform Universal, puis depuis NINA.
+
+Fichiers
+  uTelescope.pas    interface ASCOM, inscription dans le Chooser
+  uMount.pas        materiel (simule) : c'est ici que va la liaison serie
+  uCollections.pas  DeviceState, TrackingRates, AxisRates
+
+Disponible : connexion, AD/Dec, temps sideral, suivi on/off.
+Pas encore : pointage, synchro, park, pulse guide (les Can... renvoient False).

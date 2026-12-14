@@ -1,0 +1,4 @@
+Driver pour MCMt32 ET mcmt2021
+Compatible ASCOM TelescopeV4
+Michel Meunier
+Email: michel.meunier100@orange.fr
