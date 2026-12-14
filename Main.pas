@@ -341,9 +341,9 @@ var
   Speed:double;
 begin
   case TrackBarSpeed.Position of
-    0: Speed:=Pas2DegAD(SpeedIntMCMT.V_Corr_P_AD);
-    1: Speed:=Pas2DegAD(SpeedIntMCMT.V_Point_L_AD);
-    2: Speed:=Pas2DegAD(SpeedIntMCMT.V_Point_R_AD);
+    0: Speed:=Pas2Deg(SpeedIntMCMT.V_Corr_P_AD,SpeedIntMCMT.Resol_AD);
+    1: Speed:=Pas2Deg(SpeedIntMCMT.V_Point_L_AD,SpeedIntMCMT.Resol_AD);
+    2: Speed:=Pas2Deg(SpeedIntMCMT.V_Point_R_AD,SpeedIntMCMT.Resol_AD);
   end;
   MoveAxis_Core(axisPrimary,Speed);
 end;
@@ -396,9 +396,9 @@ var
   Speed:double;
 begin
   case TrackBarSpeed.Position of
-    0: Speed:=Pas2DegDEC(SpeedIntMCMT.V_Corr_P_DEC);
-    1: Speed:=Pas2DegDEC(SpeedIntMCMT.V_Point_L_DEC);
-    2: Speed:=Pas2DegDEC(SpeedIntMCMT.V_Point_R_DEC);
+    0: Speed:=Pas2Deg(SpeedIntMCMT.V_Corr_P_DEC,SpeedIntMCMT.Resol_DEC);
+    1: Speed:=Pas2Deg(SpeedIntMCMT.V_Point_L_DEC,SpeedIntMCMT.Resol_DEC);
+    2: Speed:=Pas2Deg(SpeedIntMCMT.V_Point_R_DEC,SpeedIntMCMT.Resol_DEC);
   end;
   MoveAxis_Core(axisSecondary,Speed);
 end;
@@ -446,9 +446,9 @@ var
   Speed:double;
 begin
   case TrackBarSpeed.Position of
-    0: Speed:=Pas2DegDEC(SpeedIntMCMT.V_Corr_P_DEC);
-    1: Speed:=Pas2DegDEC(SpeedIntMCMT.V_Point_L_DEC);
-    2: Speed:=Pas2DegDEC(SpeedIntMCMT.V_Point_R_DEC);
+    0: Speed:=Pas2Deg(SpeedIntMCMT.V_Corr_P_DEC,SpeedIntMCMT.Resol_DEC);
+    1: Speed:=Pas2Deg(SpeedIntMCMT.V_Point_L_DEC,SpeedIntMCMT.Resol_DEC);
+    2: Speed:=Pas2Deg(SpeedIntMCMT.V_Point_R_DEC,SpeedIntMCMT.Resol_DEC);
   end;
   MoveAxis_Core(axisSecondary,-Speed);
 end;
@@ -466,9 +466,9 @@ var
   Speed:double;
 begin
   case TrackBarSpeed.Position of
-    0: Speed:=Pas2DegAD(SpeedIntMCMT.V_Corr_P_AD);
-    1: Speed:=Pas2DegAD(SpeedIntMCMT.V_Point_L_AD);
-    2: Speed:=Pas2DegAD(SpeedIntMCMT.V_Point_R_AD);
+    0: Speed:=Pas2Deg(SpeedIntMCMT.V_Corr_P_AD,SpeedIntMCMT.Resol_AD);
+    1: Speed:=Pas2Deg(SpeedIntMCMT.V_Point_L_AD,SpeedIntMCMT.Resol_AD);
+    2: Speed:=Pas2Deg(SpeedIntMCMT.V_Point_R_AD,SpeedIntMCMT.Resol_AD);
   end;
   MoveAxis_Core(axisPrimary,-Speed);
 end;

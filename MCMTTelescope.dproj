@@ -137,9 +137,9 @@
         <DCCReference Include="Main.pas">
             <Form>FormMain</Form>
         </DCCReference>
-        <DCCReference Include="uMount.pas"/>
+        <DCCReference Include="Hardware.pas"/>
         <DCCReference Include="uCollections.pas"/>
-        <DCCReference Include="uTelescope.pas"/>
+        <DCCReference Include="Driver.pas"/>
         <DCCReference Include="MCMTTelescope_TLB.pas"/>
         <DCCReference Include="VarGlobal.pas"/>
         <DCCReference Include="COMM.pas"/>

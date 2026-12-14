@@ -3,9 +3,9 @@ program MCMTTelescope;
 uses
   Vcl.Forms,
   Main in 'Main.pas' {FormMain},
-  uMount in 'uMount.pas',
+  Hardware in 'Hardware.pas',
   uCollections in 'uCollections.pas',
-  uTelescope in 'uTelescope.pas',
+  Driver in 'Driver.pas',
   MCMTTelescope_TLB in 'MCMTTelescope_TLB.pas',
   VarGlobal in 'VarGlobal.pas',
   COMM in 'COMM.pas',

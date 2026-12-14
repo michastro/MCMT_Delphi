@@ -6,7 +6,7 @@
 // Toutefois, lors de l'application de changements via l'éditeur, ce fichier sera régénéré
 // et les commentaires et les changements de formatage seront perdus.
 // ************************************************************************ //
-// Fichier généré le 14/12/2026 12:52:31 (- $Rev: 12980 $, 4917296).
+// Fichier généré le 14/12/2026 17:04:34 (- $Rev: 12980 $, 20040203).
 
 [
   uuid(49ADD8E9-8A46-53BE-BC8A-336235D9B8C9),
@@ -35,6 +35,59 @@ library MCMTTelescope
     driveLunar = 1,
     driveSolar = 2,
     driveKing = 3
+  };
+
+  [
+    uuid(C4B17DDB-9166-4F96-B7AC-2F9DD3CD609B)
+  ]
+  enum TelescopeAxes
+  {
+    axisPrimary = 0,
+    axisSecondary = 1,
+    axisTertiary = 2
+  };
+
+  [
+    uuid(C6ABD283-5D0A-45CE-AA58-3DCB9140199B)
+  ]
+  enum GuideDirections
+  {
+    guideNorth = 0,
+    guideSouth = 1,
+    guideEast = 2,
+    GuideWest = 3
+  };
+
+  [
+    uuid(1B083FA4-B401-44CE-8518-BF76CA4C07E6)
+  ]
+  enum AlignmentModes
+  {
+    algAltaz = 0,
+    algPolar = 1,
+    algGermanPolar = 2
+  };
+
+  [
+    uuid(073E02E6-5B6E-4030-A960-306D7DB32CC8)
+  ]
+  enum EquatorialCoordinateType
+  {
+    equOther = 0,
+    equLocalTopocentric = 1,
+    equJ2000 = 2,
+    equJ2050 = 3,
+    equB1950 = 4
+  };
+
+  [
+    uuid(D2791EBD-F2AF-4336-A4CC-C6C7C3741DF4)
+  ]
+  enum PierSide
+  {
+    pierEast = 0,
+    pierWest = 1,
+    pierUnknown = -1
   };
 
   [

@@ -12,7 +12,7 @@ unit MCMTTelescope_TLB;
 // ************************************************************************ //
 
 // $Rev: 98336 $
-// Fichier généré le 14/12/2026 12:51:32 depuis la bibliothèque de types ci-dessous.
+// Fichier généré le 14/12/2026 17:04:14 depuis la bibliothèque de types ci-dessous.
 
 // ************************************************************************  //
 // Biblio. types : D:\Astro\ASCOM\MCMT2021_Delphi\MCMTTelescope (1)
@@ -66,6 +66,49 @@ const
   driveLunar = $00000001;
   driveSolar = $00000002;
   driveKing = $00000003;
+
+// Constantes pour enum TelescopeAxes
+type
+  TelescopeAxes = TOleEnum;
+const
+  axisPrimary = $00000000;
+  axisSecondary = $00000001;
+  axisTertiary = $00000002;
+
+// Constantes pour enum GuideDirections
+type
+  GuideDirections = TOleEnum;
+const
+  guideNorth = $00000000;
+  guideSouth = $00000001;
+  guideEast = $00000002;
+  GuideWest = $00000003;
+
+// Constantes pour enum AlignmentModes
+type
+  AlignmentModes = TOleEnum;
+const
+  algAltaz = $00000000;
+  algPolar = $00000001;
+  algGermanPolar = $00000002;
+
+// Constantes pour enum EquatorialCoordinateType
+type
+  EquatorialCoordinateType = TOleEnum;
+const
+  equOther = $00000000;
+  equLocalTopocentric = $00000001;
+  equJ2000 = $00000002;
+  equJ2050 = $00000003;
+  equB1950 = $00000004;
+
+// Constantes pour enum PierSide
+type
+  PierSide = TOleEnum;
+const
+  pierEast = $00000000;
+  pierWest = $00000001;
+  pierUnknown = $FFFFFFFF;
 
 type
 
