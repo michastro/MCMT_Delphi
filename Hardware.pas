@@ -27,14 +27,17 @@ type
     FDeclination: Double; // degres
     procedure DoConnect;
     procedure DoDisconnect;
-    function GetDeclination: Double;
-    function GetRightAscension: Double;
-    function GetTracking: boolean;
+    function Get_AtPark: boolean;
+    function Get_Declination: Double;
+    function Get_RightAscension: Double;
+    function Get_Tracking: boolean;
     procedure SetTracking(Value: boolean);
-    function GetConnected: boolean;
+    function Get_Connected: boolean;
     procedure SetConnected(Value: boolean);
     function Get_PECCodeur: integer;
     function Get_SiderealTime: Double;
+    function Get_Slewing:boolean;
+    function Get_UTCDate: TDateTime;
     constructor Create;
     destructor Destroy; override;
   public
@@ -45,18 +48,23 @@ type
     function Get_RawPositionDeltaInit_arcsecCodeurs: Double;
     function Get_DestinationSideOfPier(RightAscension, Declination: Double)
       : PierSide;
-    property RightAscension: Double read GetRightAscension;
-    property Declination: Double read GetDeclination;
-    property Tracking: boolean read GetTracking write SetTracking;
-    property Connected: boolean read GetConnected write SetConnected;
+    property AtPark:boolean read Get_AtPark;
+    property RightAscension: Double read Get_RightAscension;
+    property Declination: Double read Get_Declination;
+    property Tracking: boolean read Get_Tracking write SetTracking;
+    property Connected: boolean read Get_Connected write SetConnected;
     property SiderealTime: Double read Get_SiderealTime;
-
-
-    property PECCodeur: Integer read Get_PECCodeur;
-    property RawPositionAlpha_arcsecCodeurs: Double read Get_RawPositionAlpha_arcsecCodeurs;
-    property RawPositionAlphaInit_arcsecCodeurs: Double read Get_RawPositionAlphaInit_arcsecCodeurs;
-    property RawPositionDelta_arcsecCodeurs: Double read Get_RawPositionDelta_arcsecCodeurs;
-    property RawPositionDeltaInit_arcsecCodeurs: Double read Get_RawPositionDeltaInit_arcsecCodeurs;
+    property Slewing:boolean read Get_Slewing;
+    property UTCDate: TDateTime read Get_UTCDate;
+    property PECCodeur: integer read Get_PECCodeur;
+    property RawPositionAlpha_arcsecCodeurs: Double
+      read Get_RawPositionAlpha_arcsecCodeurs;
+    property RawPositionAlphaInit_arcsecCodeurs: Double
+      read Get_RawPositionAlphaInit_arcsecCodeurs;
+    property RawPositionDelta_arcsecCodeurs: Double
+      read Get_RawPositionDelta_arcsecCodeurs;
+    property RawPositionDeltaInit_arcsecCodeurs: Double
+      read Get_RawPositionDeltaInit_arcsecCodeurs;
   end;
 
   TTimerBacklash = class(TTimer)
@@ -131,7 +139,8 @@ uses Setup32,
   Vcl.Graphics,
   System.Math,
   WinApi.ShlObj,
-  UnitCalcul;
+  UnitCalcul,
+  IdGlobal;
 
 function Range24(H: Double): Double;
 begin
@@ -1181,6 +1190,58 @@ destructor TMount.Destroy;
 begin
   FLock.Free;
   inherited;
+end;
+
+function TMount.Get_AtPark: Boolean;
+const
+  procName = 'Get_AtPark_Core';
+  NiveauLog=1;
+Var
+  STrace: string;
+begin
+  LogEnterProc(procName,NiveauLog);
+  Result := fParked;
+  LogEndProc(procName,NiveauLog);
+  if fParked then
+    STrace := 'AtPark=true'
+  else
+    STrace := 'AtPark=false';
+  WriteToTrace(STrace);
+end;
+
+function TMount.Get_UTCDate: TDateTime;
+Const
+  procName = 'Get_UTCDate';
+  NiveauLog=0;
+begin
+  LogEnterProc(procName,NiveauLog);
+  result := Now - OffsetFromUTC;
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TMount.Get_Slewing: boolean;
+Const
+  procName = 'Get_Slewing';
+  NiveauLog=1;
+Var
+  STrace: string;
+begin
+  LogEnterProc(procName,NiveauLog);
+  if (IsAxisSlewing_Backlash(C_Alpha) = True) or
+    (IsAxisSlewing_Backlash(C_Delta) = True) then
+    Result := True
+  else
+    Result := false;
+  if Result then
+  begin
+    STrace := 'Slewing=true';
+  end
+  else
+  begin
+    STrace := 'Slewing=false';
+  end;
+  WriteToTrace(STrace);
+  LogEndProc(procName,NiveauLog);
 end;
 
 procedure TMount.DoConnect;
@@ -2467,7 +2528,7 @@ begin
   End;
 end;
 
-function TMount.GetConnected: boolean;
+function TMount.Get_Connected: boolean;
 Const
   procName = 'Get_Connected';
   NiveauLog = 0;
@@ -2484,7 +2545,7 @@ begin
   WriteToTrace(STrace);
 end;
 
-function TMount.GetDeclination: Double;
+function TMount.Get_Declination: Double;
 Const
   procName = 'Get_Declination';
   NiveauLog = 1;
@@ -2509,7 +2570,7 @@ begin
   end;
 end;
 
-function TMount.GetRightAscension: Double;
+function TMount.Get_RightAscension: Double;
 Const
   procName = 'Get_RightAscension';
   NiveauLog = 1;
@@ -2534,9 +2595,21 @@ begin
   end;
 end;
 
-function TMount.GetTracking: boolean;
+function TMount.Get_Tracking: boolean;
+Const
+  procName = 'Get_Tracking';
+  NiveauLog = 1;
+Var
+  STrace: string;
 begin
+  LogEnterProc(procName, NiveauLog);
   Result := FTracking;
+  if Result then
+    STrace := 'Tracking=true'
+  else
+    STrace := 'Tracking=false';
+  WriteToTrace(STrace);
+  LogEndProc(procName, NiveauLog);
 end;
 
 procedure TMount.SetConnected(Value: boolean);
@@ -2572,19 +2645,37 @@ begin
 end;
 
 procedure TMount.SetTracking(Value: boolean);
+Const
+  procName = 'Set_Tracking';
+  NiveauLog = 0;
+var
+  astring: ShortString;
 begin
+  LogEnterProc(procName, NiveauLog);
   FLock.Enter;
   try
     if Value = FTracking then
       Exit;
     if Value then
-      FRightAscension := Range24(SiderealTime - FHourAngle)
-    else
-      FHourAngle := Range24(SiderealTime - FRightAscension);
-    FTracking := Value;
-  finally
-    FLock.Leave;
+    begin
+      astring := 'N' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) + AnsiChar(0);
+      // Commande No Park
+      sendcommand(astring, 0, 0);
+    end
+  else
+  begin
+    astring := 'P' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) + AnsiChar(0);
+    // Commande Park pour AD
+    sendcommand(astring, 0, 0);
+    astring := 'R' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) + AnsiChar(0);
+    // Commande vitesse = 0 en DEC;
+    sendcommand(astring, 0, 1);
   end;
+  FTracking := Value;
+finally
+  FLock.Leave;
+end;
+LogEndProc(procName, NiveauLog);
 end;
 
 procedure TMount.SetupDialog;
@@ -4662,13 +4753,13 @@ end;
 // temps sideral local en heures (formule approchee)
 function TMount.Get_SiderealTime: Double;
 Const
-  procName = 'Get_SiderealTime_Core';
-  NiveauLog=0;
+  procName = 'Get_SiderealTime';
+  NiveauLog = 0;
 begin
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   Result := CalculeTSL(now + SpeedIntMCMT.GMT / 24, Lieu.Long) * 12 / Pi;
   WriteToTrace('SiderealTime-->' + FloatToStr(Result));
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 function TMount.Get_PECCodeur: integer;

@@ -147,7 +147,9 @@ implementation
 uses
   Hardware,
   uCollections,
-  Utils;
+  Utils,
+  VarGlobal,
+  UnitCalcul;
 
 procedure AscomError(const Msg: string; Code: HRESULT);
 begin
@@ -317,7 +319,7 @@ end;
 function TTelescope.Get_UTCDate: TDateTime;
 begin
   CheckConnected;
-  Result := TTimeZone.Local.ToUniversalTime(Now);
+  Result:=Mount.UTCDate;
 end;
 
 procedure TTelescope.Set_UTCDate(Value: TDateTime);
@@ -326,21 +328,40 @@ begin
 end;
 
 function TTelescope.Get_Slewing: WordBool;
+Const
+  procName = 'Get_Slewing';
+  NiveauLog=0;
 begin
   CheckConnected;
-  Result := False;
+  LogEnterProc(procName,NiveauLog);
+  result := Mount.Slewing;
+  if result then
+    LogProc(procName, 'Slewing',NiveauLog)
+  else
+    LogProc(procName, 'Not Slewing',NiveauLog);
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TTelescope.Get_AtHome: WordBool;
+Const
+  procName = 'Get_AtHome';
+  NiveauLog=2;
 begin
   CheckConnected;
-  Result := False;
+  LogEnterProc(procName,NiveauLog);
+  result:=false;
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TTelescope.Get_AtPark: WordBool;
+Const
+  procName = 'Get_AtPark';
+  NiveauLog=0;
 begin
   CheckConnected;
-  Result := False;
+  LogEnterProc(procName,NiveauLog);
+  result := Mount.AtPark;
+  LogEndProc(procName+'-->'+BooltoStr(result),NiveauLog);
 end;
 
 function TTelescope.Get_EquatorialSystem: Integer;
@@ -350,10 +371,18 @@ begin
 end;
 
 function TTelescope.Get_AlignmentMode: Integer;
+Const
+  procName = 'Get_AlignmentMode';
+  NiveauLog=0;
 begin
-  CheckConnected;
-  Result := 2;
+  LogEnterProc(procName,NiveauLog);
+  if GerMountSetup.Monture_Allemande then
+    result := algGermanPolar
+  else
+    result := algPolar;
+  LogEndProc(procName,NiveauLog);
 end;
+
 
 function TTelescope.Get_SiteLatitude: Double;
 begin
@@ -424,21 +453,36 @@ begin
 end;
 
 function TTelescope.Get_CanFindHome: WordBool;
+Const
+  procName = 'Get_CanFindHome';
+  NiveauLog=1;
 begin
   CheckConnected;
-  Result := False;
+  LogEnterProc(procName,NiveauLog);
+  result := False;
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TTelescope.Get_CanPark: WordBool;
+Const
+  procName = 'Get_CanPark';
+  NiveauLog=1;
 begin
   CheckConnected;
-  Result := False;
+  LogEnterProc(procName,NiveauLog);
+  result := true;
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TTelescope.Get_CanPulseGuide: WordBool;
+Const
+  procName = 'Get_CanPulseGuide';
+  NiveauLog=1;
 begin
   CheckConnected;
-  Result := False;
+  LogEnterProc(procName,NiveauLog);
+  result := true;
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TTelescope.Get_CanSetPark: WordBool;
@@ -472,15 +516,25 @@ begin
 end;
 
 function TTelescope.Get_CanSetDeclinationRate: WordBool;
+Const
+  procName = 'Get_CanSetDeclinationRate';
+  NiveauLog=1;
 begin
   CheckConnected;
-  Result := False;
+  LogEnterProc(procName,NiveauLog);
+  result := true;
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TTelescope.Get_CanSetGuideRates: WordBool;
+Const
+  procName = 'Get_CanSetGuideRates';
+  NiveauLog=1;
 begin
   CheckConnected;
-  Result := False;
+  LogEnterProc(procName,NiveauLog);
+  result := False;
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TTelescope.Get_CanSetPierSide: WordBool;
@@ -514,23 +568,53 @@ begin
 end;
 
 function TTelescope.Get_Altitude: Double;
+Const
+  procName = 'Get_Altitude';
+  NiveauLog=0;
+Var
+  Hauteur, Azimuth, AirMass: extended;
 begin
-  NotImpl('Altitude');
+  LogEnterProc(procName,NiveauLog);
+  CalculeAZAFromAlphaDelta(HourToRad(Mount.RightAscension),
+    DegToRad(Mount.Declination), Lieu.Lat, Lieu.Long,
+    Now + SpeedIntMCMT.GMT / 24, Hauteur, Azimuth, AirMass);
+  result := RadToDeg(Hauteur);
+  LogEndProc(procName+'-->'+FloatToStr(result),NiveauLog);
 end;
 
 function TTelescope.Get_Azimuth: Double;
+Const
+  procName = 'Get_Azimuth';
+  NiveauLog=0;
+Var
+  Hauteur, Azimuth, AirMass: extended;
 begin
-  NotImpl('Azimuth');
+  LogEnterProc(procName,NiveauLog);
+  CalculeAZAFromAlphaDelta(HourToRad(Mount.RightAscension),
+    DegToRad(Mount.Declination), Lieu.Lat, Lieu.Long,
+    Now + SpeedIntMCMT.GMT / 24, Hauteur, Azimuth, AirMass);
+  result := RadToDeg(Azimuth);
+  LogEndProc(procName+'-->'+FloatToStr(result),NiveauLog);
 end;
 
 function TTelescope.Get_ApertureDiameter: Double;
+Const
+  procName = 'Get_ApertureDiameter';
+  NiveauLog=0;
 begin
-  NotImpl('ApertureDiameter');
+  LogEnterProc(procName,NiveauLog);
+  result := fApertureDiameter;
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TTelescope.Get_ApertureArea: Double;
+Const
+  procName = 'Get_ApertureArea';
+  NiveauLog=2;
 begin
-  NotImpl('ApertureArea');
+  LogEnterProc(procName,NiveauLog);
+  result := fApertureArea;
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TTelescope.Get_FocalLength: Double;
