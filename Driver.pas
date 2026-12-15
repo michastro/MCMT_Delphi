@@ -219,8 +219,14 @@ begin
 end;
 
 function TTelescope.Get_DeviceState: IDispatch;
+Const
+  procName = 'Get_DeviceState';
+  NiveauLog = 0;
 begin
+  LogEnterProc(procName, NiveauLog);
+  CheckConnected;
   Result := BuildDeviceState;
+  LogEndProc(procName, NiveauLog);
 end;
 
 function TTelescope.Get_Name: WideString;
@@ -435,14 +441,25 @@ begin
 end;
 
 function TTelescope.Get_DeclinationRate: Double;
+Const
+  procName = 'Get_DeclinationRate';
+  NiveauLog=0;
 begin
   CheckConnected;
-  Result := 0;
+  LogEnterProc(procName,NiveauLog);
+  result := fDeclinationRate;
+  LogEndProc(procName + ' ' + FloatToStr(result),NiveauLog);
 end;
 
 procedure TTelescope.Set_DeclinationRate(Value: Double);
+Const
+  procName = 'Set_DeclinationRate';
+  NiveauLog=0;
 begin
-  NotImpl('DeclinationRate');
+  CheckConnected;
+  LogEnterProc(procName+' '+FloatToStr(Value),NiveauLog);
+  Mount.DeclinationRate:=Value;
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TTelescope.Get_CanSetTracking: WordBool;

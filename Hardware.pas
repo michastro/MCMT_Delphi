@@ -38,6 +38,9 @@ type
     function Get_SiderealTime: Double;
     function Get_Slewing:boolean;
     function Get_UTCDate: TDateTime;
+    function Get_DeclinationRate:double;
+    procedure Set_DeclinationRate(Value:double);
+    function SetFreeSpeed(Speed_rad: Double; device: integer): boolean;
     constructor Create;
     destructor Destroy; override;
   public
@@ -57,6 +60,7 @@ type
     property Slewing:boolean read Get_Slewing;
     property UTCDate: TDateTime read Get_UTCDate;
     property PECCodeur: integer read Get_PECCodeur;
+    property DeclinationRate:double read Get_DeclinationRate write Set_DeclinationRate;
     property RawPositionAlpha_arcsecCodeurs: Double
       read Get_RawPositionAlpha_arcsecCodeurs;
     property RawPositionAlphaInit_arcsecCodeurs: Double
@@ -2570,6 +2574,16 @@ begin
   end;
 end;
 
+function TMount.Get_DeclinationRate: Double;
+Const
+  procName = 'Get_DeclinationRate';
+  NiveauLog=0;
+begin
+  LogEnterProc(procName,NiveauLog);
+  result := fDeclinationRate;
+  LogEndProc(procName + ' ' + FloatToStr(result),NiveauLog);
+end;
+
 function TMount.Get_RightAscension: Double;
 Const
   procName = 'Get_RightAscension';
@@ -2642,6 +2656,75 @@ begin
   finally
     FLock.Leave;
   end;
+end;
+
+procedure TMount.Set_DeclinationRate(Value: Double);
+Var
+  V_rad_par_s: double;
+  astring: shortstring;
+Const
+  procName = 'Set_DeclinationRate';
+  NiveauLog=0;
+begin
+  fDeclinationRate := Value;
+  LogEnterProc(procName + FloatToStr(Value),NiveauLog);
+  if fDeclinationRate = 0 then
+  begin
+    astring := 'R' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) + AnsiChar(0);
+    // Commande vitesse = 0 en DEC;
+    sendcommand(astring, 0, 1);
+  end
+  else
+  begin
+    V_rad_par_s := DegToRad(Value / 3600);
+    SetFreeSpeed(V_rad_par_s, C_Delta);
+  end;
+  LogEndProc(procName,NiveauLog);
+end;
+
+
+function TMount.SetFreeSpeed(Speed_rad: Double; device: integer): boolean;
+var
+  astring: ShortString;
+  SIGNE, MMSB, MSB, LSB, LLSB: byte;
+  Resolution: integer;
+  Speed_trs, aval: Double;
+Const
+  procName = 'SetFreeSpeed';
+
+begin
+  if device = C_Alpha then
+  begin
+    Resolution := SpeedIntMCMT.Resol_AD;
+  end
+  else
+  begin
+    Resolution := SpeedIntMCMT.Resol_DEC;
+  end;
+  Try
+    if Speed_rad <> 0 then
+    begin
+      Speed_trs := Speed_rad / T_2pi * Resolution;
+      if not(MCMT2021) then
+        aval := 80000000 / Speed_trs
+      else
+        aval := 150000000 / Speed_trs - 1;
+      MMSB := HH(round(abs(aval)));
+      MSB := LH(round(abs(aval)));
+      LSB := HL(round(abs(aval)));
+      LLSB := LL(round(abs(aval)));
+      SIGNE := 0;
+      if (aval > 0) then
+        SIGNE := 1;
+      astring := 'R' + AnsiChar(MMSB) + AnsiChar(MSB) + AnsiChar(LSB) +
+        AnsiChar(LLSB) + AnsiChar(SIGNE);
+      while (IsAxisSlewing_Backlash(device)) do
+        WaitMainthread(procName);
+      sendcommand(astring, 0, device);
+    end;
+  Finally
+  End;
+  Result := True;
 end;
 
 procedure TMount.SetTracking(Value: boolean);
