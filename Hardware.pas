@@ -8,7 +8,7 @@ interface
 
 uses
   System.SysUtils, System.DateUtils, System.SyncObjs, Vcl.ExtCtrls, HiResTim,
-  Driver;
+  Driver, MCMTTelescope_TLB;
 Function RetrieveDataAlphaDelta: boolean;
 function IsAxisSlewing_Backlash(Axis: integer): boolean;
 
@@ -33,15 +33,30 @@ type
     procedure SetTracking(Value: boolean);
     function GetConnected: boolean;
     procedure SetConnected(Value: boolean);
-  public
+    function Get_PECCodeur: integer;
+    function Get_SiderealTime: Double;
     constructor Create;
     destructor Destroy; override;
+  public
     procedure SetupDialog;
-    function SiderealTime: Double;
+    function Get_RawPositionAlpha_arcsecCodeurs: Double;
+    function Get_RawPositionAlphaInit_arcsecCodeurs: Double;
+    function Get_RawPositionDelta_arcsecCodeurs: Double;
+    function Get_RawPositionDeltaInit_arcsecCodeurs: Double;
+    function Get_DestinationSideOfPier(RightAscension, Declination: Double)
+      : PierSide;
     property RightAscension: Double read GetRightAscension;
     property Declination: Double read GetDeclination;
     property Tracking: boolean read GetTracking write SetTracking;
     property Connected: boolean read GetConnected write SetConnected;
+    property SiderealTime: Double read Get_SiderealTime;
+
+
+    property PECCodeur: Integer read Get_PECCodeur;
+    property RawPositionAlpha_arcsecCodeurs: Double read Get_RawPositionAlpha_arcsecCodeurs;
+    property RawPositionAlphaInit_arcsecCodeurs: Double read Get_RawPositionAlphaInit_arcsecCodeurs;
+    property RawPositionDelta_arcsecCodeurs: Double read Get_RawPositionDelta_arcsecCodeurs;
+    property RawPositionDeltaInit_arcsecCodeurs: Double read Get_RawPositionDeltaInit_arcsecCodeurs;
   end;
 
   TTimerBacklash = class(TTimer)
@@ -4645,12 +4660,103 @@ begin
 end;
 
 // temps sideral local en heures (formule approchee)
-function TMount.SiderealTime: Double;
-var
-  D: Double;
+function TMount.Get_SiderealTime: Double;
+Const
+  procName = 'Get_SiderealTime_Core';
+  NiveauLog=0;
 begin
-  D := DateTimeToJulianDate(TTimeZone.Local.ToUniversalTime(now)) - 2451545.0;
-  Result := Range24(18.697374558 + 24.06570982441908 * D + SITE_LONGITUDE / 15);
+  LogEnterProc(procName,NiveauLog);
+  Result := CalculeTSL(now + SpeedIntMCMT.GMT / 24, Lieu.Long) * 12 / Pi;
+  WriteToTrace('SiderealTime-->' + FloatToStr(Result));
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TMount.Get_PECCodeur: integer;
+begin
+  Result := fCodeurPEC;
+end;
+
+function TMount.Get_RawPositionAlpha_arcsecCodeurs: Double;
+var
+  temp: Double;
+Const
+  procName = 'Get_RawPositionAlpha_arcsecCodeurs';
+  NiveauLog = 0;
+begin
+  LogEnterProc(procName, NiveauLog);
+  PECSection.Enter;
+  Try
+    if (fCodeurPEC < fCodeurPEC_Old) then
+      temp := fCodeurPEC + SpeedIntMCMT.MPasParTour_AD - fCodeurPEC_Old
+    else
+      temp := fCodeurPEC - fCodeurPEC_Old;
+    Logproc('RawPositionAlpha_arcsecCodeurs fcodeur', IntToStr(fCodeurPEC),
+      NiveauLog);
+    temp := 3600 * (360 / SpeedIntMCMT.Reduc_AD) *
+      frac(temp / SpeedIntMCMT.MPasParTour_AD);
+    Logproc('RawPositionAlpha_arcsecCodeurs temp', FloatToStr(temp), NiveauLog);
+    fCodeur_Arcsec := fCodeur_Arcsec + temp;
+    Result := fCodeur_Arcsec;
+    Logproc('RawPositionAlpha_arcsecCodeurs result', FloatToStr(Result),
+      NiveauLog);
+    fCodeurPEC_Old := fCodeurPEC;
+  Finally
+    PECSection.Leave;
+  End;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TMount.Get_RawPositionAlphaInit_arcsecCodeurs: Double;
+begin
+  PECSection.Enter;
+  Try
+    fCodeurPEC_Old := fCodeurPEC;
+    fCodeur_Arcsec := 3600 * (360 / SpeedIntMCMT.Reduc_AD) *
+      frac(fCodeurPEC / SpeedIntMCMT.MPasParTour_AD);
+    Result := 0;
+  Finally
+    PECSection.Leave;
+  End;
+end;
+
+function TMount.Get_RawPositionDelta_arcsecCodeurs: Double;
+begin
+  Result := 0;
+end;
+
+function TMount.Get_RawPositionDeltaInit_arcsecCodeurs: Double;
+begin
+  Result := 0;
+end;
+
+function TMount.Get_DestinationSideOfPier(RightAscension, Declination: Double)
+  : PierSide;
+Var
+  AngleHoraire, Ra_Dest: Double;
+begin
+  Ra_Dest := RightAscension / 12 * Pi;
+  Result := pierUnknown;
+  AngleHoraire := AH(Lieu.Long, Ra_Dest, SpeedIntMCMT.GMT);
+
+  If GerMountSetup.Monture_Allemande then
+  begin
+    If (AngleHoraire < +GerMountSetup.Angle_Horaire_Retournement) or
+      (AngleHoraire >= Pi + GerMountSetup.Angle_Horaire_Retournement) then
+      Result := PierWest // Mount_TUBE_WEST_Orientation
+    else
+      Result := PierEast; // Mount_TUBE_EST_Orientation
+  end;
+
+  If GerMountSetup.Monture_FerACheval then
+  begin
+    If (AngleHoraire < +GerMountSetup.Angle_Horaire_Retournement) or
+      (AngleHoraire >= -Pi + GerMountSetup.Angle_Horaire_Retournement)
+
+    then
+      Result := PierWest // Mount_TUBE_WEST_Orientation
+    else
+      Result := PierEast; // Mount_TUBE_EST_Orientation
+  end;
 end;
 
 initialization

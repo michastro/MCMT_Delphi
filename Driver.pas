@@ -5,17 +5,19 @@ unit Driver;
 interface
 
 uses
-  Winapi.Windows, Winapi.ActiveX, System.SysUtils, System.Classes, System.DateUtils,
+  Winapi.Windows, Winapi.ActiveX, System.SysUtils, System.Classes,
+  System.DateUtils,
   System.Variants, System.Win.ComObj, System.Win.ComServ, Vcl.Dialogs,
   MCMTTelescope_TLB, StdVcl;
-    procedure AscomError(const Msg: string; Code: HRESULT);
+procedure AscomError(const Msg: string; Code: HRESULT);
+
 const
-  E_NOT_IMPL        = HRESULT($80040400);
-  E_INVALID_VALUE   = HRESULT($80040401);
-  E_NOT_CONNECTED   = HRESULT($80040407);
-  E_INVALID_OP      = HRESULT($8004040B);
+  E_NOT_IMPL = HRESULT($80040400);
+  E_INVALID_VALUE = HRESULT($80040401);
+  E_NOT_CONNECTED = HRESULT($80040407);
+  E_INVALID_OP = HRESULT($8004040B);
   E_ACTION_NOT_IMPL = HRESULT($8004040C);
-  E_DRIVER          = HRESULT($80040500);
+  E_DRIVER = HRESULT($80040500);
 
 type
   TTelescope = class(TAutoObject, ITelescope)
@@ -100,13 +102,17 @@ type
     procedure Disconnect; safecall;
     procedure SetupDialog; safecall;
     procedure Dispose; safecall;
-    function Action(const ActionName: WideString; const ActionParameters: WideString): WideString; safecall;
+    function Action(const ActionName: WideString;
+      const ActionParameters: WideString): WideString; safecall;
     procedure CommandBlind(const Command: WideString; Raw: WordBool); safecall;
-    function CommandBool(const Command: WideString; Raw: WordBool): WordBool; safecall;
-    function CommandString(const Command: WideString; Raw: WordBool): WideString; safecall;
+    function CommandBool(const Command: WideString; Raw: WordBool)
+      : WordBool; safecall;
+    function CommandString(const Command: WideString; Raw: WordBool)
+      : WideString; safecall;
     function AxisRates(Axis: Integer): IDispatch; safecall;
     function CanMoveAxis(Axis: Integer): WordBool; safecall;
-    function DestinationSideOfPier(RightAscension: Double; Declination: Double): Integer; safecall;
+    function DestinationSideOfPier(RightAscension: Double; Declination: Double)
+      : Integer; safecall;
     procedure MoveAxis(Axis: Integer; Rate: Double); safecall;
     procedure PulseGuide(Direction: Integer; Duration: Integer); safecall;
     procedure AbortSlew; safecall;
@@ -117,9 +123,12 @@ type
     procedure SlewToTarget; safecall;
     procedure SlewToTargetAsync; safecall;
     procedure SyncToTarget; safecall;
-    procedure SlewToCoordinates(RightAscension: Double; Declination: Double); safecall;
-    procedure SlewToCoordinatesAsync(RightAscension: Double; Declination: Double); safecall;
-    procedure SyncToCoordinates(RightAscension: Double; Declination: Double); safecall;
+    procedure SlewToCoordinates(RightAscension: Double;
+      Declination: Double); safecall;
+    procedure SlewToCoordinatesAsync(RightAscension: Double;
+      Declination: Double); safecall;
+    procedure SyncToCoordinates(RightAscension: Double;
+      Declination: Double); safecall;
     procedure SlewToAltAz(Azimuth: Double; Altitude: Double); safecall;
     procedure SlewToAltAzAsync(Azimuth: Double; Altitude: Double); safecall;
     procedure SyncToAltAz(Azimuth: Double; Altitude: Double); safecall;
@@ -140,7 +149,6 @@ uses
   uCollections,
   Utils;
 
-
 procedure AscomError(const Msg: string; Code: HRESULT);
 begin
   raise EOleSysError.Create(Msg, Code, 0);
@@ -154,7 +162,8 @@ end;
 destructor TTelescope.Destroy;
 begin
   // client parti sans se deconnecter
-  if FConnected then Mount.Connected := False;
+  if FConnected then
+    Mount.Connected := False;
   inherited;
 end;
 
@@ -166,8 +175,9 @@ end;
 
 procedure TTelescope.SetConnected(Value: Boolean);
 begin
-  if Value = FConnected then Exit;
-  Mount.Connected:=Value;
+  if Value = FConnected then
+    Exit;
+  Mount.Connected := Value;
   FConnected := Value;
 end;
 
@@ -177,7 +187,8 @@ var
 begin
   L := TStateList.Create;
   Result := L as IDispatch;
-  if not FConnected then Exit;   // rien de connu : liste vide
+  if not FConnected then
+    Exit; // rien de connu : liste vide
 
   L.Add('RightAscension', Mount.RightAscension);
   L.Add('Declination', Mount.Declination);
@@ -213,36 +224,41 @@ end;
 function TTelescope.Get_Name: WideString;
 Const
   procName = 'Get_Name';
-  NiveauLog=1;
+  NiveauLog = 1;
 begin
-  LogEnterProc(procName,NiveauLog);
-  result := Version;
-  LogEndProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
+  Result := Version;
+  LogEndProc(procName, NiveauLog);
 end;
 
 function TTelescope.Get_Description: WideString;
 Const
   procName = 'Get_Description';
-  NiveauLog=1;
+  NiveauLog = 1;
 begin
-  LogEnterProc(procName,NiveauLog);
-  result := 'MCMT32_2021: system based on UNO32 cards or Teensy4 to managed microsteps motors of a telescope';
-  LogEndProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
+  Result := 'MCMT32_2021: system based on UNO32 cards or Teensy4 to managed microsteps motors of a telescope';
+  LogEndProc(procName, NiveauLog);
 end;
 
 function TTelescope.Get_DriverInfo: WideString;
 Const
   procName = 'Get_DriverInfo';
-  NiveauLog=1;
+  NiveauLog = 1;
 begin
-  LogEnterProc(procName,NiveauLog);
-  result := 'Driver ASCOM for ' + Version + ' copyright M.Meunier';
-  LogEndProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
+  Result := 'Driver ASCOM for ' + Version + ' copyright M.Meunier';
+  LogEndProc(procName, NiveauLog);
 end;
 
 function TTelescope.Get_DriverVersion: WideString;
+Const
+  procName = 'Get_DriverVersion';
+  NiveauLog = 1;
 begin
+  LogEnterProc(procName, NiveauLog);
   Result := '1.0';
+  LogEndProc(procName, NiveauLog);
 end;
 
 function TTelescope.Get_InterfaceVersion: Smallint;
@@ -251,8 +267,16 @@ begin
 end;
 
 function TTelescope.Get_SupportedActions: IDispatch;
+var
+  L: OleVariant;
 begin
-  Result := CreateOleObject('System.Collections.ArrayList');
+  L := CreateOleObject('System.Collections.ArrayList');
+  L.Add('PECCodeur');
+  L.Add('RawPositionAlphaInit_arcsecCodeurs');
+  L.Add('RawPositionDeltaInit_arcsecCodeurs');
+  L.Add('RawPositionAlpha_arcsecCodeurs');
+  L.Add('RawPositionDelta_arcsecCodeurs');
+  Result := IDispatch(L);
 end;
 
 function TTelescope.Get_RightAscension: Double;
@@ -264,12 +288,12 @@ end;
 function TTelescope.Get_Declination: Double;
 Const
   procName = 'Get_Declination';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
   CheckConnected;
-  LogEnterProc(procName,NiveauLog);
-  result := Mount.Declination;
-  LogEndProc(procName+'-->'+FloatToStr(result),NiveauLog);
+  LogEnterProc(procName, NiveauLog);
+  Result := Mount.Declination;
+  LogEndProc(procName + '-->' + FloatToStr(Result), NiveauLog);
 end;
 
 function TTelescope.Get_SiderealTime: Double;
@@ -286,12 +310,14 @@ end;
 
 procedure TTelescope.Set_Tracking(Value: WordBool);
 begin
-  CheckConnected; Mount.Tracking := Value;
+  CheckConnected;
+  Mount.Tracking := Value;
 end;
 
 function TTelescope.Get_UTCDate: TDateTime;
 begin
-  CheckConnected; Result := TTimeZone.Local.ToUniversalTime(Now);
+  CheckConnected;
+  Result := TTimeZone.Local.ToUniversalTime(Now);
 end;
 
 procedure TTelescope.Set_UTCDate(Value: TDateTime);
@@ -301,32 +327,38 @@ end;
 
 function TTelescope.Get_Slewing: WordBool;
 begin
-  CheckConnected; Result := False;
+  CheckConnected;
+  Result := False;
 end;
 
 function TTelescope.Get_AtHome: WordBool;
 begin
-  CheckConnected; Result := False;
+  CheckConnected;
+  Result := False;
 end;
 
 function TTelescope.Get_AtPark: WordBool;
 begin
-  CheckConnected; Result := False;
+  CheckConnected;
+  Result := False;
 end;
 
 function TTelescope.Get_EquatorialSystem: Integer;
 begin
-  CheckConnected; Result := 1;
+  CheckConnected;
+  Result := 1;
 end;
 
 function TTelescope.Get_AlignmentMode: Integer;
 begin
-  CheckConnected; Result := 2;
+  CheckConnected;
+  Result := 2;
 end;
 
 function TTelescope.Get_SiteLatitude: Double;
 begin
-  CheckConnected; Result := SITE_LATITUDE;
+  CheckConnected;
+  Result := SITE_LATITUDE;
 end;
 
 procedure TTelescope.Set_SiteLatitude(Value: Double);
@@ -336,7 +368,8 @@ end;
 
 function TTelescope.Get_SiteLongitude: Double;
 begin
-  CheckConnected; Result := SITE_LONGITUDE;
+  CheckConnected;
+  Result := SITE_LONGITUDE;
 end;
 
 procedure TTelescope.Set_SiteLongitude(Value: Double);
@@ -353,7 +386,8 @@ end;
 procedure TTelescope.Set_TrackingRate(Value: Integer);
 begin
   CheckConnected;
-  if Value <> 0 then AscomError('Seul le suivi sideral est disponible', E_INVALID_VALUE);
+  if Value <> 0 then
+    AscomError('Seul le suivi sideral est disponible', E_INVALID_VALUE);
 end;
 
 function TTelescope.Get_TrackingRates: IDispatch;
@@ -363,7 +397,8 @@ end;
 
 function TTelescope.Get_RightAscensionRate: Double;
 begin
-  CheckConnected; Result := 0;
+  CheckConnected;
+  Result := 0;
 end;
 
 procedure TTelescope.Set_RightAscensionRate(Value: Double);
@@ -373,7 +408,8 @@ end;
 
 function TTelescope.Get_DeclinationRate: Double;
 begin
-  CheckConnected; Result := 0;
+  CheckConnected;
+  Result := 0;
 end;
 
 procedure TTelescope.Set_DeclinationRate(Value: Double);
@@ -383,82 +419,98 @@ end;
 
 function TTelescope.Get_CanSetTracking: WordBool;
 begin
-  CheckConnected; Result := True;
+  CheckConnected;
+  Result := True;
 end;
 
 function TTelescope.Get_CanFindHome: WordBool;
 begin
-  CheckConnected; Result := False;
+  CheckConnected;
+  Result := False;
 end;
 
 function TTelescope.Get_CanPark: WordBool;
 begin
-  CheckConnected; Result := False;
+  CheckConnected;
+  Result := False;
 end;
 
 function TTelescope.Get_CanPulseGuide: WordBool;
 begin
-  CheckConnected; Result := False;
+  CheckConnected;
+  Result := False;
 end;
 
 function TTelescope.Get_CanSetPark: WordBool;
 begin
-  CheckConnected; Result := False;
+  CheckConnected;
+  Result := False;
 end;
 
 function TTelescope.Get_CanSlew: WordBool;
 begin
-  CheckConnected; Result := False;
+  CheckConnected;
+  Result := False;
 end;
 
 function TTelescope.Get_CanSlewAsync: WordBool;
 begin
-  CheckConnected; Result := False;
+  CheckConnected;
+  Result := False;
 end;
 
 function TTelescope.Get_CanSync: WordBool;
 begin
-  CheckConnected; Result := False;
+  CheckConnected;
+  Result := False;
 end;
 
 function TTelescope.Get_CanUnpark: WordBool;
 begin
-  CheckConnected; Result := False;
+  CheckConnected;
+  Result := False;
 end;
 
 function TTelescope.Get_CanSetDeclinationRate: WordBool;
 begin
-  CheckConnected; Result := False;
+  CheckConnected;
+  Result := False;
 end;
 
 function TTelescope.Get_CanSetGuideRates: WordBool;
 begin
-  CheckConnected; Result := False;
+  CheckConnected;
+  Result := False;
 end;
 
 function TTelescope.Get_CanSetPierSide: WordBool;
 begin
-  CheckConnected; Result := False;
+  CheckConnected;
+  Result := False;
 end;
 
 function TTelescope.Get_CanSetRightAscensionRate: WordBool;
 begin
-  CheckConnected; Result := False;
+  CheckConnected;
+  Result := False;
 end;
 
 function TTelescope.Get_CanSlewAltAz: WordBool;
 begin
-  CheckConnected; Result := False;
+  CheckConnected;
+  Result := False;
 end;
 
 function TTelescope.Get_CanSlewAltAzAsync: WordBool;
 begin
-  CheckConnected; Result := False;
+  CheckConnected;
+  Result := False;
 end;
 
 function TTelescope.Get_CanSyncAltAz: WordBool;
 begin
-  CheckConnected; Result := False;
+  CheckConnected;
+  Result := False;
 end;
 
 function TTelescope.Get_Altitude: Double;
@@ -591,9 +643,49 @@ begin
   // rien : la duree de vie est geree par COM
 end;
 
-function TTelescope.Action(const ActionName: WideString; const ActionParameters: WideString): WideString;
+function TTelescope.Action(const ActionName: WideString;
+  const ActionParameters: WideString): WideString;
 begin
-  AscomError('Action non disponible : ' + ActionName, E_ACTION_NOT_IMPL);
+  CheckConnected;
+  if SameText(ActionName, 'PECCodeur') then
+  begin
+    Mount.PECCodeur;      // à écrire dans Hardware.pas
+    Result := 'OK';
+  end
+  else
+    AscomError('Action non disponible : ' + ActionName, E_ACTION_NOT_IMPL);
+
+  if SameText(ActionName, 'RawPositionAlphaInit_arcsecCodeurs') then
+  begin
+    Mount.RawPositionAlphaInit_arcsecCodeurs;      // à écrire dans Hardware.pas
+    Result := 'OK';
+  end
+  else
+    AscomError('Action non disponible : ' + ActionName, E_ACTION_NOT_IMPL);
+
+  if SameText(ActionName, 'RawPositionDeltaInit_arcsecCodeurs') then
+  begin
+    Mount.RawPositionDeltaInit_arcsecCodeurs;      // à écrire dans Hardware.pas
+    Result := 'OK';
+  end
+  else
+    AscomError('Action non disponible : ' + ActionName, E_ACTION_NOT_IMPL);
+
+  if SameText(ActionName, 'RawPositionAlpha_arcsecCodeurs') then
+  begin
+    Mount.RawPositionAlpha_arcsecCodeurs;      // à écrire dans Hardware.pas
+    Result := 'OK';
+  end
+  else
+    AscomError('Action non disponible : ' + ActionName, E_ACTION_NOT_IMPL);
+
+  if SameText(ActionName, 'RawPositionDelta_arcsecCodeurs') then
+  begin
+    Mount.RawPositionDelta_arcsecCodeurs;      // à écrire dans Hardware.pas
+    Result := 'OK';
+  end
+  else
+    AscomError('Action non disponible : ' + ActionName, E_ACTION_NOT_IMPL);
 end;
 
 procedure TTelescope.CommandBlind(const Command: WideString; Raw: WordBool);
@@ -601,12 +693,14 @@ begin
   NotImpl('CommandBlind');
 end;
 
-function TTelescope.CommandBool(const Command: WideString; Raw: WordBool): WordBool;
+function TTelescope.CommandBool(const Command: WideString; Raw: WordBool)
+  : WordBool;
 begin
   NotImpl('CommandBool');
 end;
 
-function TTelescope.CommandString(const Command: WideString; Raw: WordBool): WideString;
+function TTelescope.CommandString(const Command: WideString; Raw: WordBool)
+  : WideString;
 begin
   NotImpl('CommandString');
 end;
@@ -618,10 +712,12 @@ end;
 
 function TTelescope.CanMoveAxis(Axis: Integer): WordBool;
 begin
-  CheckConnected; Result := False;
+  CheckConnected;
+  Result := False;
 end;
 
-function TTelescope.DestinationSideOfPier(RightAscension: Double; Declination: Double): Integer;
+function TTelescope.DestinationSideOfPier(RightAscension: Double;
+  Declination: Double): Integer;
 begin
   NotImpl('DestinationSideOfPier');
 end;
@@ -676,17 +772,20 @@ begin
   NotImpl('SyncToTarget');
 end;
 
-procedure TTelescope.SlewToCoordinates(RightAscension: Double; Declination: Double);
+procedure TTelescope.SlewToCoordinates(RightAscension: Double;
+  Declination: Double);
 begin
   NotImpl('SlewToCoordinates');
 end;
 
-procedure TTelescope.SlewToCoordinatesAsync(RightAscension: Double; Declination: Double);
+procedure TTelescope.SlewToCoordinatesAsync(RightAscension: Double;
+  Declination: Double);
 begin
   NotImpl('SlewToCoordinatesAsync');
 end;
 
-procedure TTelescope.SyncToCoordinates(RightAscension: Double; Declination: Double);
+procedure TTelescope.SyncToCoordinates(RightAscension: Double;
+  Declination: Double);
 begin
   NotImpl('SyncToCoordinates');
 end;
@@ -725,6 +824,8 @@ begin
 end;
 
 initialization
-  TTelescopeFactory.Create(ComServer, TTelescope, Class_Telescope,
-    ciMultiInstance, tmApartment);
+
+TTelescopeFactory.Create(ComServer, TTelescope, Class_Telescope,
+  ciMultiInstance, tmApartment);
+
 end.
