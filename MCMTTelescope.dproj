@@ -129,6 +129,7 @@
         <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
         <VerInfo_Locale>1033</VerInfo_Locale>
         <VerInfo_Keys>CompanyName=;FileDescription=$(MSBuildProjectName);FileVersion=1.0.0.0;InternalName=;LegalCopyright=;LegalTrademarks=;OriginalFilename=;ProductName=$(MSBuildProjectName);ProductVersion=1.0.0.0;Comments=;ProgramID=com.embarcadero.$(MSBuildProjectName)</VerInfo_Keys>
+        <Manifest_File>..\MCMT2021\None</Manifest_File>
     </PropertyGroup>
     <ItemGroup>
         <DelphiCompile Include="$(MainSource)">
@@ -149,6 +150,10 @@
         <DCCReference Include="RADECtranfos.pas"/>
         <DCCReference Include="Setup32.pas">
             <Form>SetupTelescope</Form>
+            <FormType>dfm</FormType>
+        </DCCReference>
+        <DCCReference Include="scan_mcmt.pas">
+            <Form>Form_scan_mcmt</Form>
             <FormType>dfm</FormType>
         </DCCReference>
         <RidlCompile Include="MCMTTelescope.ridl"/>

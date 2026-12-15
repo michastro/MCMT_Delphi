@@ -8,16 +8,21 @@ uses
   Winapi.Windows, Winapi.ActiveX, System.SysUtils, System.Classes, System.DateUtils,
   System.Variants, System.Win.ComObj, System.Win.ComServ, Vcl.Dialogs,
   MCMTTelescope_TLB, StdVcl;
+    procedure AscomError(const Msg: string; Code: HRESULT);
+const
+  E_NOT_IMPL        = HRESULT($80040400);
+  E_INVALID_VALUE   = HRESULT($80040401);
+  E_NOT_CONNECTED   = HRESULT($80040407);
+  E_INVALID_OP      = HRESULT($8004040B);
+  E_ACTION_NOT_IMPL = HRESULT($8004040C);
+  E_DRIVER          = HRESULT($80040500);
 
 type
   TTelescope = class(TAutoObject, ITelescope)
   private
     FConnected: Boolean;
-    FConnecting: Boolean;
-    FError: string;
     procedure CheckConnected;
     procedure SetConnected(Value: Boolean);
-    procedure StartConnection(Value: Boolean);
     function BuildDeviceState: IDispatch;
   protected
     function Get_Connected: WordBool; safecall;
@@ -131,69 +136,39 @@ type
 implementation
 
 uses
-  Hardware, uCollections;
+  Hardware,
+  uCollections,
+  Utils;
 
-const
-  E_NOT_IMPL        = HRESULT($80040400);
-  E_INVALID_VALUE   = HRESULT($80040401);
-  E_NOT_CONNECTED   = HRESULT($80040407);
-  E_INVALID_OP      = HRESULT($8004040B);
-  E_ACTION_NOT_IMPL = HRESULT($8004040C);
-  E_DRIVER          = HRESULT($80040500);
 
-procedure Fail(const Msg: string; Code: HRESULT);
+procedure AscomError(const Msg: string; Code: HRESULT);
 begin
   raise EOleSysError.Create(Msg, Code, 0);
 end;
 
 procedure NotImpl(const Member: string);
 begin
-  Fail(Member + ' : non disponible', E_NOT_IMPL);
+  AscomError(Member + ' : non disponible', E_NOT_IMPL);
 end;
 
 destructor TTelescope.Destroy;
 begin
   // client parti sans se deconnecter
-  if FConnected then Mount.Close;
+  if FConnected then Mount.Connected := False;
   inherited;
 end;
 
 procedure TTelescope.CheckConnected;
 begin
   if not FConnected then
-    Fail('Pilote non connecte', E_NOT_CONNECTED);
+    AscomError('Pilote non connecte', E_NOT_CONNECTED);
 end;
 
 procedure TTelescope.SetConnected(Value: Boolean);
 begin
   if Value = FConnected then Exit;
-  if Value then Mount.Open else Mount.Close;
+  Mount.Connected:=Value;
   FConnected := Value;
-end;
-
-procedure TTelescope.StartConnection(Value: Boolean);
-var
-  Guard: ITelescope;
-begin
-  if FConnecting then
-    Fail('Connexion deja en cours', E_INVALID_OP);
-  FError := '';
-  FConnecting := True;
-  Guard := Self;   // garde l'objet en vie pendant le thread
-  TThread.CreateAnonymousThread(
-    procedure
-    begin
-      try
-        try
-          SetConnected(Value);
-        except
-          on E: Exception do FError := E.Message;
-        end;
-      finally
-        FConnecting := False;
-        Guard := nil;
-      end;
-    end).Start;
 end;
 
 function TTelescope.BuildDeviceState: IDispatch;
@@ -227,8 +202,7 @@ end;
 
 function TTelescope.Get_Connecting: WordBool;
 begin
-  if FError <> '' then Fail(FError, E_DRIVER);
-  Result := FConnecting;
+  Result := False;
 end;
 
 function TTelescope.Get_DeviceState: IDispatch;
@@ -237,18 +211,33 @@ begin
 end;
 
 function TTelescope.Get_Name: WideString;
+Const
+  procName = 'Get_Name';
+  NiveauLog=1;
 begin
-  Result := 'MCMT Telescope';
+  LogEnterProc(procName,NiveauLog);
+  result := Version;
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TTelescope.Get_Description: WideString;
+Const
+  procName = 'Get_Description';
+  NiveauLog=1;
 begin
-  Result := 'Monture MCMT (squelette simule)';
+  LogEnterProc(procName,NiveauLog);
+  result := 'MCMT32_2021: system based on UNO32 cards or Teensy4 to managed microsteps motors of a telescope';
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TTelescope.Get_DriverInfo: WideString;
+Const
+  procName = 'Get_DriverInfo';
+  NiveauLog=1;
 begin
-  Result := 'Pilote ASCOM MCMT en Delphi';
+  LogEnterProc(procName,NiveauLog);
+  result := 'Driver ASCOM for ' + Version + ' copyright M.Meunier';
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TTelescope.Get_DriverVersion: WideString;
@@ -273,8 +262,14 @@ begin
 end;
 
 function TTelescope.Get_Declination: Double;
+Const
+  procName = 'Get_Declination';
+  NiveauLog=0;
 begin
-  CheckConnected; Result := Mount.Declination;
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  result := Mount.Declination;
+  LogEndProc(procName+'-->'+FloatToStr(result),NiveauLog);
 end;
 
 function TTelescope.Get_SiderealTime: Double;
@@ -358,7 +353,7 @@ end;
 procedure TTelescope.Set_TrackingRate(Value: Integer);
 begin
   CheckConnected;
-  if Value <> 0 then Fail('Seul le suivi sideral est disponible', E_INVALID_VALUE);
+  if Value <> 0 then AscomError('Seul le suivi sideral est disponible', E_INVALID_VALUE);
 end;
 
 function TTelescope.Get_TrackingRates: IDispatch;
@@ -578,12 +573,12 @@ end;
 
 procedure TTelescope.Connect;
 begin
-  StartConnection(True);
+  SetConnected(True);
 end;
 
 procedure TTelescope.Disconnect;
 begin
-  StartConnection(False);
+  SetConnected(False);
 end;
 
 procedure TTelescope.SetupDialog;
@@ -598,7 +593,7 @@ end;
 
 function TTelescope.Action(const ActionName: WideString; const ActionParameters: WideString): WideString;
 begin
-  Fail('Action non disponible : ' + ActionName, E_ACTION_NOT_IMPL);
+  AscomError('Action non disponible : ' + ActionName, E_ACTION_NOT_IMPL);
 end;
 
 procedure TTelescope.CommandBlind(const Command: WideString; Raw: WordBool);

@@ -13,7 +13,8 @@ uses
   LEDUnit in 'LEDUnit.pas',
   UnitCalcul in 'UnitCalcul.pas',
   RADECtranfos in 'RADECtranfos.pas',
-  Setup32 in 'Setup32.pas' {SetupTelescope};
+  Setup32 in 'Setup32.pas' {SetupTelescope},
+  scan_mcmt in 'scan_mcmt.pas' {Form_scan_mcmt};
 
 {$R *.TLB}
 {$R *.res}

@@ -7,6 +7,7 @@ const
   McmtXX = 'Mcmt32';
   MaxPECTABLE           = 20;
   ERROR                   = False;
+  _ERROR_                 =-1;
   NOERROR                 = True;
   C_Alpha                 = 0;
   C_Delta                 = 1;
@@ -60,6 +61,7 @@ const
   SecondeParJour=24*60*60;
   cGreen=$0000E000;
   cRed=$00E00000;
+  ErrorCountRAce: Word = 0;
 
 type
 
