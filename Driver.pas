@@ -319,7 +319,7 @@ end;
 function TTelescope.Get_UTCDate: TDateTime;
 begin
   CheckConnected;
-  Result:=Mount.UTCDate;
+  Result := Mount.UTCDate;
 end;
 
 procedure TTelescope.Set_UTCDate(Value: TDateTime);
@@ -330,38 +330,38 @@ end;
 function TTelescope.Get_Slewing: WordBool;
 Const
   procName = 'Get_Slewing';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
   CheckConnected;
-  LogEnterProc(procName,NiveauLog);
-  result := Mount.Slewing;
-  if result then
-    LogProc(procName, 'Slewing',NiveauLog)
+  LogEnterProc(procName, NiveauLog);
+  Result := Mount.Slewing;
+  if Result then
+    LogProc(procName, 'Slewing', NiveauLog)
   else
-    LogProc(procName, 'Not Slewing',NiveauLog);
-  LogEndProc(procName,NiveauLog);
+    LogProc(procName, 'Not Slewing', NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 function TTelescope.Get_AtHome: WordBool;
 Const
   procName = 'Get_AtHome';
-  NiveauLog=2;
+  NiveauLog = 2;
 begin
   CheckConnected;
-  LogEnterProc(procName,NiveauLog);
-  result:=false;
-  LogEndProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
+  Result := False;
+  LogEndProc(procName, NiveauLog);
 end;
 
 function TTelescope.Get_AtPark: WordBool;
 Const
   procName = 'Get_AtPark';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
   CheckConnected;
-  LogEnterProc(procName,NiveauLog);
-  result := Mount.AtPark;
-  LogEndProc(procName+'-->'+BooltoStr(result),NiveauLog);
+  LogEnterProc(procName, NiveauLog);
+  Result := Mount.AtPark;
+  LogEndProc(procName + '-->' + BooltoStr(Result), NiveauLog);
 end;
 
 function TTelescope.Get_EquatorialSystem: Integer;
@@ -373,16 +373,15 @@ end;
 function TTelescope.Get_AlignmentMode: Integer;
 Const
   procName = 'Get_AlignmentMode';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   if GerMountSetup.Monture_Allemande then
-    result := algGermanPolar
+    Result := algGermanPolar
   else
-    result := algPolar;
-  LogEndProc(procName,NiveauLog);
+    Result := algPolar;
+  LogEndProc(procName, NiveauLog);
 end;
-
 
 function TTelescope.Get_SiteLatitude: Double;
 begin
@@ -447,36 +446,63 @@ begin
 end;
 
 function TTelescope.Get_CanSetTracking: WordBool;
+Const
+  procName = 'Get_CanSetTracking';
+  NiveauLog=1;
 begin
   CheckConnected;
-  Result := True;
+  LogEnterProc(procName,NiveauLog);
+  result := true;
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TTelescope.Get_CanFindHome: WordBool;
 Const
   procName = 'Get_CanFindHome';
-  NiveauLog=1;
+  NiveauLog = 1;
 begin
   CheckConnected;
-  LogEnterProc(procName,NiveauLog);
-  result := False;
-  LogEndProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
+  Result := False;
+  LogEndProc(procName, NiveauLog);
 end;
 
 function TTelescope.Get_CanPark: WordBool;
 Const
   procName = 'Get_CanPark';
-  NiveauLog=1;
+  NiveauLog = 1;
 begin
   CheckConnected;
-  LogEnterProc(procName,NiveauLog);
-  result := true;
-  LogEndProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
+  Result := True;
+  LogEndProc(procName, NiveauLog);
 end;
 
 function TTelescope.Get_CanPulseGuide: WordBool;
 Const
   procName = 'Get_CanPulseGuide';
+  NiveauLog = 1;
+begin
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  Result := True;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_CanSetPark: WordBool;
+Const
+  procName = 'Get_CanSetPark';
+  NiveauLog = 1;
+begin
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  Result := True;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_CanSlew: WordBool;
+Const
+  procName = 'Get_CanSlew';
   NiveauLog=1;
 begin
   CheckConnected;
@@ -485,50 +511,89 @@ begin
   LogEndProc(procName,NiveauLog);
 end;
 
-function TTelescope.Get_CanSetPark: WordBool;
-begin
-  CheckConnected;
-  Result := False;
-end;
-
-function TTelescope.Get_CanSlew: WordBool;
-begin
-  CheckConnected;
-  Result := False;
-end;
-
 function TTelescope.Get_CanSlewAsync: WordBool;
+Const
+  procName = 'Get_CanSlewAsync';
+  NiveauLog=1;
 begin
   CheckConnected;
-  Result := False;
+  LogEnterProc(procName,NiveauLog);
+  result := true;
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TTelescope.Get_CanSync: WordBool;
+Const
+  procName = 'Get_CanSync';
+  NiveauLog=1;
 begin
   CheckConnected;
-  Result := False;
+  LogEnterProc(procName,NiveauLog);
+  result := true;
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TTelescope.Get_CanUnpark: WordBool;
+Const
+  procName = 'Get_CanUnpark';
+  NiveauLog=1;
 begin
   CheckConnected;
-  Result := False;
+  LogEnterProc(procName,NiveauLog);
+  result := true;
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TTelescope.Get_CanSetDeclinationRate: WordBool;
 Const
   procName = 'Get_CanSetDeclinationRate';
-  NiveauLog=1;
+  NiveauLog = 1;
 begin
   CheckConnected;
-  LogEnterProc(procName,NiveauLog);
-  result := true;
-  LogEndProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
+  Result := True;
+  LogEndProc(procName, NiveauLog);
 end;
 
 function TTelescope.Get_CanSetGuideRates: WordBool;
 Const
   procName = 'Get_CanSetGuideRates';
+  NiveauLog = 1;
+begin
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  Result := False;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_CanSetPierSide: WordBool;
+Const
+  procName = 'Get_CanSetPierSide';
+  NiveauLog = 1;
+begin
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  if GerMountSetup.Monture_Allemande then
+    Result := True
+  else
+    Result := False;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_CanSetRightAscensionRate: WordBool;
+Const
+  procName = 'Get_CanSetRightAscensionRate';
+  NiveauLog = 1;
+begin
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  Result := True;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_CanSlewAltAz: WordBool;
+Const
+  procName = 'Get_CanSlewAltAz';
   NiveauLog=1;
 begin
   CheckConnected;
@@ -537,84 +602,76 @@ begin
   LogEndProc(procName,NiveauLog);
 end;
 
-function TTelescope.Get_CanSetPierSide: WordBool;
-begin
-  CheckConnected;
-  Result := False;
-end;
-
-function TTelescope.Get_CanSetRightAscensionRate: WordBool;
-begin
-  CheckConnected;
-  Result := False;
-end;
-
-function TTelescope.Get_CanSlewAltAz: WordBool;
-begin
-  CheckConnected;
-  Result := False;
-end;
-
 function TTelescope.Get_CanSlewAltAzAsync: WordBool;
+Const
+  procName = 'Get_CanSlewAltAzAsync';
+  NiveauLog=1;
 begin
   CheckConnected;
-  Result := False;
+  LogEnterProc(procName,NiveauLog);
+  result := False;
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TTelescope.Get_CanSyncAltAz: WordBool;
+Const
+  procName = 'Get_CanSyncAltAz';
+  NiveauLog=1;
 begin
   CheckConnected;
-  Result := False;
+  LogEnterProc(procName,NiveauLog);
+  result := False;
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TTelescope.Get_Altitude: Double;
 Const
   procName = 'Get_Altitude';
-  NiveauLog=0;
+  NiveauLog = 0;
 Var
   Hauteur, Azimuth, AirMass: extended;
 begin
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   CalculeAZAFromAlphaDelta(HourToRad(Mount.RightAscension),
-    DegToRad(Mount.Declination), Lieu.Lat, Lieu.Long,
-    Now + SpeedIntMCMT.GMT / 24, Hauteur, Azimuth, AirMass);
-  result := RadToDeg(Hauteur);
-  LogEndProc(procName+'-->'+FloatToStr(result),NiveauLog);
+    DegToRad(Mount.Declination), Lieu.Lat, Lieu.Long, Now + SpeedIntMCMT.GMT /
+    24, Hauteur, Azimuth, AirMass);
+  Result := RadToDeg(Hauteur);
+  LogEndProc(procName + '-->' + FloatToStr(Result), NiveauLog);
 end;
 
 function TTelescope.Get_Azimuth: Double;
 Const
   procName = 'Get_Azimuth';
-  NiveauLog=0;
+  NiveauLog = 0;
 Var
   Hauteur, Azimuth, AirMass: extended;
 begin
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   CalculeAZAFromAlphaDelta(HourToRad(Mount.RightAscension),
-    DegToRad(Mount.Declination), Lieu.Lat, Lieu.Long,
-    Now + SpeedIntMCMT.GMT / 24, Hauteur, Azimuth, AirMass);
-  result := RadToDeg(Azimuth);
-  LogEndProc(procName+'-->'+FloatToStr(result),NiveauLog);
+    DegToRad(Mount.Declination), Lieu.Lat, Lieu.Long, Now + SpeedIntMCMT.GMT /
+    24, Hauteur, Azimuth, AirMass);
+  Result := RadToDeg(Azimuth);
+  LogEndProc(procName + '-->' + FloatToStr(Result), NiveauLog);
 end;
 
 function TTelescope.Get_ApertureDiameter: Double;
 Const
   procName = 'Get_ApertureDiameter';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
-  LogEnterProc(procName,NiveauLog);
-  result := fApertureDiameter;
-  LogEndProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
+  Result := fApertureDiameter;
+  LogEndProc(procName, NiveauLog);
 end;
 
 function TTelescope.Get_ApertureArea: Double;
 Const
   procName = 'Get_ApertureArea';
-  NiveauLog=2;
+  NiveauLog = 2;
 begin
-  LogEnterProc(procName,NiveauLog);
-  result := fApertureArea;
-  LogEndProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
+  Result := fApertureArea;
+  LogEndProc(procName, NiveauLog);
 end;
 
 function TTelescope.Get_FocalLength: Double;
@@ -733,7 +790,7 @@ begin
   CheckConnected;
   if SameText(ActionName, 'PECCodeur') then
   begin
-    Mount.PECCodeur;      // à écrire dans Hardware.pas
+    Mount.PECCodeur; // à écrire dans Hardware.pas
     Result := 'OK';
   end
   else
@@ -741,7 +798,7 @@ begin
 
   if SameText(ActionName, 'RawPositionAlphaInit_arcsecCodeurs') then
   begin
-    Mount.RawPositionAlphaInit_arcsecCodeurs;      // à écrire dans Hardware.pas
+    Mount.RawPositionAlphaInit_arcsecCodeurs; // à écrire dans Hardware.pas
     Result := 'OK';
   end
   else
@@ -749,7 +806,7 @@ begin
 
   if SameText(ActionName, 'RawPositionDeltaInit_arcsecCodeurs') then
   begin
-    Mount.RawPositionDeltaInit_arcsecCodeurs;      // à écrire dans Hardware.pas
+    Mount.RawPositionDeltaInit_arcsecCodeurs; // à écrire dans Hardware.pas
     Result := 'OK';
   end
   else
@@ -757,7 +814,7 @@ begin
 
   if SameText(ActionName, 'RawPositionAlpha_arcsecCodeurs') then
   begin
-    Mount.RawPositionAlpha_arcsecCodeurs;      // à écrire dans Hardware.pas
+    Mount.RawPositionAlpha_arcsecCodeurs; // à écrire dans Hardware.pas
     Result := 'OK';
   end
   else
@@ -765,7 +822,7 @@ begin
 
   if SameText(ActionName, 'RawPositionDelta_arcsecCodeurs') then
   begin
-    Mount.RawPositionDelta_arcsecCodeurs;      // à écrire dans Hardware.pas
+    Mount.RawPositionDelta_arcsecCodeurs; // à écrire dans Hardware.pas
     Result := 'OK';
   end
   else
