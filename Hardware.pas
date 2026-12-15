@@ -30,10 +30,12 @@ type
     function Get_AtPark: boolean;
     function Get_Declination: Double;
     function Get_RightAscension: Double;
+    function Get_TargetDeclination:double;
     function Get_Tracking: boolean;
     procedure SetTracking(Value: boolean);
     function Get_Connected: boolean;
     procedure SetConnected(Value: boolean);
+    function Get_IsPulseGuiding: boolean;
     function Get_PECCodeur: integer;
     function Get_SiderealTime: Double;
     function Get_Slewing:boolean;
@@ -56,8 +58,10 @@ type
     property Declination: Double read Get_Declination;
     property Tracking: boolean read Get_Tracking write SetTracking;
     property Connected: boolean read Get_Connected write SetConnected;
+    property IsPulseGuiding: boolean read Get_IsPulseGuiding;
     property SiderealTime: Double read Get_SiderealTime;
     property Slewing:boolean read Get_Slewing;
+    property TargetDeclination: double read Get_TargetDeclination;
     property UTCDate: TDateTime read Get_UTCDate;
     property PECCodeur: integer read Get_PECCodeur;
     property DeclinationRate:double read Get_DeclinationRate write Set_DeclinationRate;
@@ -2584,6 +2588,23 @@ begin
   LogEndProc(procName + ' ' + FloatToStr(result),NiveauLog);
 end;
 
+function Tmount.Get_IsPulseGuiding: boolean;
+Const
+  procName = 'Get_IsPulseGuiding_Core';
+  NiveauLog=1;
+Var
+  STrace: string;
+begin
+  LogEnterProc(procName,NiveauLog);
+  Result := (TimerAlphaPulse.IsPulse or TimerDecliPulse.IsPulse);
+  LogEndProc(procName,NiveauLog);
+  if Result then
+    STrace := 'IsPulseGuiding=true'
+  else
+    STrace := 'IsPulseGuiding=false';
+  WriteToTrace(STrace);
+end;
+
 function TMount.Get_RightAscension: Double;
 Const
   procName = 'Get_RightAscension';
@@ -2607,6 +2628,25 @@ begin
   finally
     FLock.Leave;
   end;
+end;
+
+function TMount.Get_TargetDeclination: Double;
+Const
+  procName = 'Get_TargetDeclination_Core';
+  NiveauLog=0;
+begin
+  LogEnterProc(procName,NiveauLog);
+  if fTargetDecOK then
+  begin
+    Result := fTargetDeclination;
+    WriteToTrace('TargetDeclination-->' + FloatToStr(Result));
+  end
+  else
+  begin
+    WriteToTrace('TargetDeclination-->Error');
+    AscomError('Target declination not available',E_INVALID_OP);
+  end;
+  LogEndProc(procName,NiveauLog);
 end;
 
 function TMount.Get_Tracking: boolean;

@@ -24,7 +24,6 @@ type
   private
     FConnected: Boolean;
     procedure CheckConnected;
-    procedure SetConnected(Value: Boolean);
     function BuildDeviceState: IDispatch;
   protected
     function Get_Connected: WordBool; safecall;
@@ -175,14 +174,6 @@ begin
     AscomError('Pilote non connecte', E_NOT_CONNECTED);
 end;
 
-procedure TTelescope.SetConnected(Value: Boolean);
-begin
-  if Value = FConnected then
-    Exit;
-  Mount.Connected := Value;
-  FConnected := Value;
-end;
-
 function TTelescope.BuildDeviceState: IDispatch;
 var
   L: TStateList;
@@ -201,604 +192,6 @@ begin
   L.Add('AtPark', False);
   L.Add('UTCDate', Get_UTCDate);
   L.Add('TimeStamp', Now);
-end;
-
-function TTelescope.Get_Connected: WordBool;
-begin
-  Result := FConnected;
-end;
-
-procedure TTelescope.Set_Connected(Value: WordBool);
-begin
-  SetConnected(Value);
-end;
-
-function TTelescope.Get_Connecting: WordBool;
-begin
-  Result := False;
-end;
-
-function TTelescope.Get_DeviceState: IDispatch;
-Const
-  procName = 'Get_DeviceState';
-  NiveauLog = 0;
-begin
-  LogEnterProc(procName, NiveauLog);
-  CheckConnected;
-  Result := BuildDeviceState;
-  LogEndProc(procName, NiveauLog);
-end;
-
-function TTelescope.Get_Name: WideString;
-Const
-  procName = 'Get_Name';
-  NiveauLog = 1;
-begin
-  LogEnterProc(procName, NiveauLog);
-  Result := Version;
-  LogEndProc(procName, NiveauLog);
-end;
-
-function TTelescope.Get_Description: WideString;
-Const
-  procName = 'Get_Description';
-  NiveauLog = 1;
-begin
-  LogEnterProc(procName, NiveauLog);
-  Result := 'MCMT32_2021: system based on UNO32 cards or Teensy4 to managed microsteps motors of a telescope';
-  LogEndProc(procName, NiveauLog);
-end;
-
-function TTelescope.Get_DriverInfo: WideString;
-Const
-  procName = 'Get_DriverInfo';
-  NiveauLog = 1;
-begin
-  LogEnterProc(procName, NiveauLog);
-  Result := 'Driver ASCOM for ' + Version + ' copyright M.Meunier';
-  LogEndProc(procName, NiveauLog);
-end;
-
-function TTelescope.Get_DriverVersion: WideString;
-Const
-  procName = 'Get_DriverVersion';
-  NiveauLog = 1;
-begin
-  LogEnterProc(procName, NiveauLog);
-  Result := '1.0';
-  LogEndProc(procName, NiveauLog);
-end;
-
-function TTelescope.Get_InterfaceVersion: Smallint;
-begin
-  Result := 4;
-end;
-
-function TTelescope.Get_SupportedActions: IDispatch;
-var
-  L: OleVariant;
-begin
-  L := CreateOleObject('System.Collections.ArrayList');
-  L.Add('PECCodeur');
-  L.Add('RawPositionAlphaInit_arcsecCodeurs');
-  L.Add('RawPositionDeltaInit_arcsecCodeurs');
-  L.Add('RawPositionAlpha_arcsecCodeurs');
-  L.Add('RawPositionDelta_arcsecCodeurs');
-  Result := IDispatch(L);
-end;
-
-function TTelescope.Get_RightAscension: Double;
-begin
-  CheckConnected;
-  Result := Mount.RightAscension;
-end;
-
-function TTelescope.Get_Declination: Double;
-Const
-  procName = 'Get_Declination';
-  NiveauLog = 0;
-begin
-  CheckConnected;
-  LogEnterProc(procName, NiveauLog);
-  Result := Mount.Declination;
-  LogEndProc(procName + '-->' + FloatToStr(Result), NiveauLog);
-end;
-
-function TTelescope.Get_SiderealTime: Double;
-begin
-  CheckConnected;
-  Result := Mount.SiderealTime;
-end;
-
-function TTelescope.Get_Tracking: WordBool;
-begin
-  CheckConnected;
-  Result := Mount.Tracking;
-end;
-
-procedure TTelescope.Set_Tracking(Value: WordBool);
-begin
-  CheckConnected;
-  Mount.Tracking := Value;
-end;
-
-function TTelescope.Get_UTCDate: TDateTime;
-begin
-  CheckConnected;
-  Result := Mount.UTCDate;
-end;
-
-procedure TTelescope.Set_UTCDate(Value: TDateTime);
-begin
-  NotImpl('UTCDate');
-end;
-
-function TTelescope.Get_Slewing: WordBool;
-Const
-  procName = 'Get_Slewing';
-  NiveauLog = 0;
-begin
-  CheckConnected;
-  LogEnterProc(procName, NiveauLog);
-  Result := Mount.Slewing;
-  if Result then
-    LogProc(procName, 'Slewing', NiveauLog)
-  else
-    LogProc(procName, 'Not Slewing', NiveauLog);
-  LogEndProc(procName, NiveauLog);
-end;
-
-function TTelescope.Get_AtHome: WordBool;
-Const
-  procName = 'Get_AtHome';
-  NiveauLog = 2;
-begin
-  CheckConnected;
-  LogEnterProc(procName, NiveauLog);
-  Result := False;
-  LogEndProc(procName, NiveauLog);
-end;
-
-function TTelescope.Get_AtPark: WordBool;
-Const
-  procName = 'Get_AtPark';
-  NiveauLog = 0;
-begin
-  CheckConnected;
-  LogEnterProc(procName, NiveauLog);
-  Result := Mount.AtPark;
-  LogEndProc(procName + '-->' + BooltoStr(Result), NiveauLog);
-end;
-
-function TTelescope.Get_EquatorialSystem: Integer;
-begin
-  CheckConnected;
-  Result := 1;
-end;
-
-function TTelescope.Get_AlignmentMode: Integer;
-Const
-  procName = 'Get_AlignmentMode';
-  NiveauLog = 0;
-begin
-  LogEnterProc(procName, NiveauLog);
-  if GerMountSetup.Monture_Allemande then
-    Result := algGermanPolar
-  else
-    Result := algPolar;
-  LogEndProc(procName, NiveauLog);
-end;
-
-function TTelescope.Get_SiteLatitude: Double;
-begin
-  CheckConnected;
-  Result := SITE_LATITUDE;
-end;
-
-procedure TTelescope.Set_SiteLatitude(Value: Double);
-begin
-  NotImpl('SiteLatitude');
-end;
-
-function TTelescope.Get_SiteLongitude: Double;
-begin
-  CheckConnected;
-  Result := SITE_LONGITUDE;
-end;
-
-procedure TTelescope.Set_SiteLongitude(Value: Double);
-begin
-  NotImpl('SiteLongitude');
-end;
-
-function TTelescope.Get_TrackingRate: Integer;
-begin
-  CheckConnected;
-  Result := 0;
-end;
-
-procedure TTelescope.Set_TrackingRate(Value: Integer);
-begin
-  CheckConnected;
-  if Value <> 0 then
-    AscomError('Seul le suivi sideral est disponible', E_INVALID_VALUE);
-end;
-
-function TTelescope.Get_TrackingRates: IDispatch;
-begin
-  Result := TTrackingRates.Create as IDispatch;
-end;
-
-function TTelescope.Get_RightAscensionRate: Double;
-begin
-  CheckConnected;
-  Result := 0;
-end;
-
-procedure TTelescope.Set_RightAscensionRate(Value: Double);
-begin
-  NotImpl('RightAscensionRate');
-end;
-
-function TTelescope.Get_DeclinationRate: Double;
-Const
-  procName = 'Get_DeclinationRate';
-  NiveauLog=0;
-begin
-  CheckConnected;
-  LogEnterProc(procName,NiveauLog);
-  result := fDeclinationRate;
-  LogEndProc(procName + ' ' + FloatToStr(result),NiveauLog);
-end;
-
-procedure TTelescope.Set_DeclinationRate(Value: Double);
-Const
-  procName = 'Set_DeclinationRate';
-  NiveauLog=0;
-begin
-  CheckConnected;
-  LogEnterProc(procName+' '+FloatToStr(Value),NiveauLog);
-  Mount.DeclinationRate:=Value;
-  LogEndProc(procName,NiveauLog);
-end;
-
-function TTelescope.Get_CanSetTracking: WordBool;
-Const
-  procName = 'Get_CanSetTracking';
-  NiveauLog=1;
-begin
-  CheckConnected;
-  LogEnterProc(procName,NiveauLog);
-  result := true;
-  LogEndProc(procName,NiveauLog);
-end;
-
-function TTelescope.Get_CanFindHome: WordBool;
-Const
-  procName = 'Get_CanFindHome';
-  NiveauLog = 1;
-begin
-  CheckConnected;
-  LogEnterProc(procName, NiveauLog);
-  Result := False;
-  LogEndProc(procName, NiveauLog);
-end;
-
-function TTelescope.Get_CanPark: WordBool;
-Const
-  procName = 'Get_CanPark';
-  NiveauLog = 1;
-begin
-  CheckConnected;
-  LogEnterProc(procName, NiveauLog);
-  Result := True;
-  LogEndProc(procName, NiveauLog);
-end;
-
-function TTelescope.Get_CanPulseGuide: WordBool;
-Const
-  procName = 'Get_CanPulseGuide';
-  NiveauLog = 1;
-begin
-  CheckConnected;
-  LogEnterProc(procName, NiveauLog);
-  Result := True;
-  LogEndProc(procName, NiveauLog);
-end;
-
-function TTelescope.Get_CanSetPark: WordBool;
-Const
-  procName = 'Get_CanSetPark';
-  NiveauLog = 1;
-begin
-  CheckConnected;
-  LogEnterProc(procName, NiveauLog);
-  Result := True;
-  LogEndProc(procName, NiveauLog);
-end;
-
-function TTelescope.Get_CanSlew: WordBool;
-Const
-  procName = 'Get_CanSlew';
-  NiveauLog=1;
-begin
-  CheckConnected;
-  LogEnterProc(procName,NiveauLog);
-  result := true;
-  LogEndProc(procName,NiveauLog);
-end;
-
-function TTelescope.Get_CanSlewAsync: WordBool;
-Const
-  procName = 'Get_CanSlewAsync';
-  NiveauLog=1;
-begin
-  CheckConnected;
-  LogEnterProc(procName,NiveauLog);
-  result := true;
-  LogEndProc(procName,NiveauLog);
-end;
-
-function TTelescope.Get_CanSync: WordBool;
-Const
-  procName = 'Get_CanSync';
-  NiveauLog=1;
-begin
-  CheckConnected;
-  LogEnterProc(procName,NiveauLog);
-  result := true;
-  LogEndProc(procName,NiveauLog);
-end;
-
-function TTelescope.Get_CanUnpark: WordBool;
-Const
-  procName = 'Get_CanUnpark';
-  NiveauLog=1;
-begin
-  CheckConnected;
-  LogEnterProc(procName,NiveauLog);
-  result := true;
-  LogEndProc(procName,NiveauLog);
-end;
-
-function TTelescope.Get_CanSetDeclinationRate: WordBool;
-Const
-  procName = 'Get_CanSetDeclinationRate';
-  NiveauLog = 1;
-begin
-  CheckConnected;
-  LogEnterProc(procName, NiveauLog);
-  Result := True;
-  LogEndProc(procName, NiveauLog);
-end;
-
-function TTelescope.Get_CanSetGuideRates: WordBool;
-Const
-  procName = 'Get_CanSetGuideRates';
-  NiveauLog = 1;
-begin
-  CheckConnected;
-  LogEnterProc(procName, NiveauLog);
-  Result := False;
-  LogEndProc(procName, NiveauLog);
-end;
-
-function TTelescope.Get_CanSetPierSide: WordBool;
-Const
-  procName = 'Get_CanSetPierSide';
-  NiveauLog = 1;
-begin
-  CheckConnected;
-  LogEnterProc(procName, NiveauLog);
-  if GerMountSetup.Monture_Allemande then
-    Result := True
-  else
-    Result := False;
-  LogEndProc(procName, NiveauLog);
-end;
-
-function TTelescope.Get_CanSetRightAscensionRate: WordBool;
-Const
-  procName = 'Get_CanSetRightAscensionRate';
-  NiveauLog = 1;
-begin
-  CheckConnected;
-  LogEnterProc(procName, NiveauLog);
-  Result := True;
-  LogEndProc(procName, NiveauLog);
-end;
-
-function TTelescope.Get_CanSlewAltAz: WordBool;
-Const
-  procName = 'Get_CanSlewAltAz';
-  NiveauLog=1;
-begin
-  CheckConnected;
-  LogEnterProc(procName,NiveauLog);
-  result := False;
-  LogEndProc(procName,NiveauLog);
-end;
-
-function TTelescope.Get_CanSlewAltAzAsync: WordBool;
-Const
-  procName = 'Get_CanSlewAltAzAsync';
-  NiveauLog=1;
-begin
-  CheckConnected;
-  LogEnterProc(procName,NiveauLog);
-  result := False;
-  LogEndProc(procName,NiveauLog);
-end;
-
-function TTelescope.Get_CanSyncAltAz: WordBool;
-Const
-  procName = 'Get_CanSyncAltAz';
-  NiveauLog=1;
-begin
-  CheckConnected;
-  LogEnterProc(procName,NiveauLog);
-  result := False;
-  LogEndProc(procName,NiveauLog);
-end;
-
-function TTelescope.Get_Altitude: Double;
-Const
-  procName = 'Get_Altitude';
-  NiveauLog = 0;
-Var
-  Hauteur, Azimuth, AirMass: extended;
-begin
-  LogEnterProc(procName, NiveauLog);
-  CalculeAZAFromAlphaDelta(HourToRad(Mount.RightAscension),
-    DegToRad(Mount.Declination), Lieu.Lat, Lieu.Long, Now + SpeedIntMCMT.GMT /
-    24, Hauteur, Azimuth, AirMass);
-  Result := RadToDeg(Hauteur);
-  LogEndProc(procName + '-->' + FloatToStr(Result), NiveauLog);
-end;
-
-function TTelescope.Get_Azimuth: Double;
-Const
-  procName = 'Get_Azimuth';
-  NiveauLog = 0;
-Var
-  Hauteur, Azimuth, AirMass: extended;
-begin
-  LogEnterProc(procName, NiveauLog);
-  CalculeAZAFromAlphaDelta(HourToRad(Mount.RightAscension),
-    DegToRad(Mount.Declination), Lieu.Lat, Lieu.Long, Now + SpeedIntMCMT.GMT /
-    24, Hauteur, Azimuth, AirMass);
-  Result := RadToDeg(Azimuth);
-  LogEndProc(procName + '-->' + FloatToStr(Result), NiveauLog);
-end;
-
-function TTelescope.Get_ApertureDiameter: Double;
-Const
-  procName = 'Get_ApertureDiameter';
-  NiveauLog = 0;
-begin
-  LogEnterProc(procName, NiveauLog);
-  Result := fApertureDiameter;
-  LogEndProc(procName, NiveauLog);
-end;
-
-function TTelescope.Get_ApertureArea: Double;
-Const
-  procName = 'Get_ApertureArea';
-  NiveauLog = 2;
-begin
-  LogEnterProc(procName, NiveauLog);
-  Result := fApertureArea;
-  LogEndProc(procName, NiveauLog);
-end;
-
-function TTelescope.Get_FocalLength: Double;
-begin
-  NotImpl('FocalLength');
-end;
-
-function TTelescope.Get_SiteElevation: Double;
-begin
-  NotImpl('SiteElevation');
-end;
-
-procedure TTelescope.Set_SiteElevation(Value: Double);
-begin
-  NotImpl('SiteElevation');
-end;
-
-function TTelescope.Get_TargetDeclination: Double;
-begin
-  NotImpl('TargetDeclination');
-end;
-
-procedure TTelescope.Set_TargetDeclination(Value: Double);
-begin
-  NotImpl('TargetDeclination');
-end;
-
-function TTelescope.Get_TargetRightAscension: Double;
-begin
-  NotImpl('TargetRightAscension');
-end;
-
-procedure TTelescope.Set_TargetRightAscension(Value: Double);
-begin
-  NotImpl('TargetRightAscension');
-end;
-
-function TTelescope.Get_GuideRateDeclination: Double;
-begin
-  NotImpl('GuideRateDeclination');
-end;
-
-procedure TTelescope.Set_GuideRateDeclination(Value: Double);
-begin
-  NotImpl('GuideRateDeclination');
-end;
-
-function TTelescope.Get_GuideRateRightAscension: Double;
-begin
-  NotImpl('GuideRateRightAscension');
-end;
-
-procedure TTelescope.Set_GuideRateRightAscension(Value: Double);
-begin
-  NotImpl('GuideRateRightAscension');
-end;
-
-function TTelescope.Get_SlewSettleTime: Smallint;
-begin
-  NotImpl('SlewSettleTime');
-end;
-
-procedure TTelescope.Set_SlewSettleTime(Value: Smallint);
-begin
-  NotImpl('SlewSettleTime');
-end;
-
-function TTelescope.Get_DoesRefraction: WordBool;
-begin
-  NotImpl('DoesRefraction');
-end;
-
-procedure TTelescope.Set_DoesRefraction(Value: WordBool);
-begin
-  NotImpl('DoesRefraction');
-end;
-
-function TTelescope.Get_IsPulseGuiding: WordBool;
-begin
-  NotImpl('IsPulseGuiding');
-end;
-
-function TTelescope.Get_SideOfPier: Integer;
-begin
-  NotImpl('SideOfPier');
-end;
-
-procedure TTelescope.Set_SideOfPier(Value: Integer);
-begin
-  NotImpl('SideOfPier');
-end;
-
-procedure TTelescope.Connect;
-begin
-  SetConnected(True);
-end;
-
-procedure TTelescope.Disconnect;
-begin
-  SetConnected(False);
-end;
-
-procedure TTelescope.SetupDialog;
-begin
-  Mount.SetupDialog;
-end;
-
-procedure TTelescope.Dispose;
-begin
-  // rien : la duree de vie est geree par COM
 end;
 
 function TTelescope.Action(const ActionName: WideString;
@@ -846,6 +239,593 @@ begin
     AscomError('Action non disponible : ' + ActionName, E_ACTION_NOT_IMPL);
 end;
 
+function TTelescope.AxisRates(Axis: Integer): IDispatch;
+begin
+  Result := TAxisRates.Create as IDispatch;
+end;
+
+function TTelescope.CanMoveAxis(Axis: Integer): WordBool;
+begin
+  CheckConnected;
+  Result := False;
+end;
+
+procedure TTelescope.Connect;
+begin
+  Set_Connected(True);
+end;
+
+procedure TTelescope.Disconnect;
+begin
+  Set_Connected(False);
+end;
+
+function TTelescope.Get_AlignmentMode: Integer;
+Const
+  procName = 'Get_AlignmentMode';
+  NiveauLog = 0;
+begin
+  LogEnterProc(procName, NiveauLog);
+  if GerMountSetup.Monture_Allemande then
+    Result := algGermanPolar
+  else
+    Result := algPolar;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_Altitude: Double;
+Const
+  procName = 'Get_Altitude';
+  NiveauLog = 0;
+Var
+  Hauteur, Azimuth, AirMass: extended;
+begin
+  LogEnterProc(procName, NiveauLog);
+  CalculeAZAFromAlphaDelta(HourToRad(Mount.RightAscension),
+    DegToRad(Mount.Declination), Lieu.Lat, Lieu.Long, Now + SpeedIntMCMT.GMT /
+    24, Hauteur, Azimuth, AirMass);
+  Result := RadToDeg(Hauteur);
+  LogEndProc(procName + '-->' + FloatToStr(Result), NiveauLog);
+end;
+
+function TTelescope.Get_ApertureArea: Double;
+Const
+  procName = 'Get_ApertureArea';
+  NiveauLog = 2;
+begin
+  LogEnterProc(procName, NiveauLog);
+  Result := fApertureArea;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_ApertureDiameter: Double;
+Const
+  procName = 'Get_ApertureDiameter';
+  NiveauLog = 0;
+begin
+  LogEnterProc(procName, NiveauLog);
+  Result := fApertureDiameter;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_AtHome: WordBool;
+Const
+  procName = 'Get_AtHome';
+  NiveauLog = 2;
+begin
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  Result := False;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_AtPark: WordBool;
+Const
+  procName = 'Get_AtPark';
+  NiveauLog = 0;
+begin
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  Result := Mount.AtPark;
+  LogEndProc(procName + '-->' + BooltoStr(Result), NiveauLog);
+end;
+
+function TTelescope.Get_Azimuth: Double;
+Const
+  procName = 'Get_Azimuth';
+  NiveauLog = 0;
+Var
+  Hauteur, Azimuth, AirMass: extended;
+begin
+  LogEnterProc(procName, NiveauLog);
+  CalculeAZAFromAlphaDelta(HourToRad(Mount.RightAscension),
+    DegToRad(Mount.Declination), Lieu.Lat, Lieu.Long, Now + SpeedIntMCMT.GMT /
+    24, Hauteur, Azimuth, AirMass);
+  Result := RadToDeg(Azimuth);
+  LogEndProc(procName + '-->' + FloatToStr(Result), NiveauLog);
+end;
+
+function TTelescope.Get_CanFindHome: WordBool;
+Const
+  procName = 'Get_CanFindHome';
+  NiveauLog = 1;
+begin
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  Result := False;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_CanPark: WordBool;
+Const
+  procName = 'Get_CanPark';
+  NiveauLog = 1;
+begin
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  Result := True;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_CanPulseGuide: WordBool;
+Const
+  procName = 'Get_CanPulseGuide';
+  NiveauLog = 1;
+begin
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  Result := True;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_CanSetDeclinationRate: WordBool;
+Const
+  procName = 'Get_CanSetDeclinationRate';
+  NiveauLog = 1;
+begin
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  Result := True;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_CanSetGuideRates: WordBool;
+Const
+  procName = 'Get_CanSetGuideRates';
+  NiveauLog = 1;
+begin
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  Result := False;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_CanSetPark: WordBool;
+Const
+  procName = 'Get_CanSetPark';
+  NiveauLog = 1;
+begin
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  Result := True;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_CanSetPierSide: WordBool;
+Const
+  procName = 'Get_CanSetPierSide';
+  NiveauLog = 1;
+begin
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  if GerMountSetup.Monture_Allemande then
+    Result := True
+  else
+    Result := False;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_CanSetRightAscensionRate: WordBool;
+Const
+  procName = 'Get_CanSetRightAscensionRate';
+  NiveauLog = 1;
+begin
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  Result := True;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_CanSetTracking: WordBool;
+Const
+  procName = 'Get_CanSetTracking';
+  NiveauLog=1;
+begin
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  result := true;
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TTelescope.Get_CanSlew: WordBool;
+Const
+  procName = 'Get_CanSlew';
+  NiveauLog=1;
+begin
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  result := true;
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TTelescope.Get_CanSlewAltAz: WordBool;
+Const
+  procName = 'Get_CanSlewAltAz';
+  NiveauLog=1;
+begin
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  result := False;
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TTelescope.Get_CanSlewAltAzAsync: WordBool;
+Const
+  procName = 'Get_CanSlewAltAzAsync';
+  NiveauLog=1;
+begin
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  result := False;
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TTelescope.Get_CanSlewAsync: WordBool;
+Const
+  procName = 'Get_CanSlewAsync';
+  NiveauLog=1;
+begin
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  result := true;
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TTelescope.Get_CanSync: WordBool;
+Const
+  procName = 'Get_CanSync';
+  NiveauLog=1;
+begin
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  result := true;
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TTelescope.Get_CanSyncAltAz: WordBool;
+Const
+  procName = 'Get_CanSyncAltAz';
+  NiveauLog=1;
+begin
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  result := False;
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TTelescope.Get_CanUnpark: WordBool;
+Const
+  procName = 'Get_CanUnpark';
+  NiveauLog=1;
+begin
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  result := true;
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TTelescope.Get_Connected: WordBool;
+begin
+  Result := FConnected;
+end;
+
+function TTelescope.Get_Connecting: WordBool;
+begin
+  Result := False;
+end;
+
+function TTelescope.Get_Declination: Double;
+Const
+  procName = 'Get_Declination';
+  NiveauLog = 0;
+begin
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  Result := Mount.Declination;
+  LogEndProc(procName + '-->' + FloatToStr(Result), NiveauLog);
+end;
+
+function TTelescope.Get_DeclinationRate: Double;
+Const
+  procName = 'Get_DeclinationRate';
+  NiveauLog=0;
+begin
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  result := fDeclinationRate;
+  LogEndProc(procName + ' ' + FloatToStr(result),NiveauLog);
+end;
+
+function TTelescope.Get_Description: WideString;
+Const
+  procName = 'Get_Description';
+  NiveauLog = 1;
+begin
+  LogEnterProc(procName, NiveauLog);
+  Result := 'MCMT32_2021: system based on UNO32 cards or Teensy4 to managed microsteps motors of a telescope';
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_DeviceState: IDispatch;
+Const
+  procName = 'Get_DeviceState';
+  NiveauLog = 0;
+begin
+  LogEnterProc(procName, NiveauLog);
+  CheckConnected;
+  Result := BuildDeviceState;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_DoesRefraction: WordBool;
+begin
+  NotImpl('DoesRefraction');
+end;
+
+function TTelescope.Get_DriverInfo: WideString;
+Const
+  procName = 'Get_DriverInfo';
+  NiveauLog = 1;
+begin
+  LogEnterProc(procName, NiveauLog);
+  Result := 'Driver ASCOM for ' + Version + ' copyright M.Meunier';
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_DriverVersion: WideString;
+Const
+  procName = 'Get_DriverVersion';
+  NiveauLog = 1;
+begin
+  LogEnterProc(procName, NiveauLog);
+  Result := '1.0';
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_EquatorialSystem: Integer;
+Const
+  procName = 'Get_EquatorialSystem';
+  NiveauLog=1;
+begin
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  result := equLocalTopocentric;
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TTelescope.Get_FocalLength: Double;
+Const
+  procName = 'Get_FocalLength';
+  NiveauLog=1;
+begin
+  LogEnterProc(procName,NiveauLog);
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TTelescope.Get_GuideRateDeclination: Double;
+Const
+  procName = 'Get_GuideRateDeclination';
+  NiveauLog=0;
+begin
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  result := SpeedIntMCMT.V_Corr_P_DEC / SpeedIntMCMT.Resol_DEC * 360;
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TTelescope.Get_GuideRateRightAscension: Double;
+Const
+  procName = 'Get_GuideRateRightAscension';
+  NiveauLog=0;
+begin
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  result := (SpeedIntMCMT.V_Corr_P_AD - SpeedIntMCMT.V_Guidage_AD) /
+    SpeedIntMCMT.Resol_AD * 360;
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TTelescope.Get_InterfaceVersion: Smallint;
+begin
+  Result := 4;
+end;
+
+function TTelescope.Get_IsPulseGuiding: WordBool;
+Const
+  procName = 'Get_IsPulseGuiding';
+  NiveauLog=0;
+begin
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  result := Mount.IsPulseGuiding;
+  LogEndProc(procName+'-->'+BoolToStr(result),NiveauLog);
+end;
+
+function TTelescope.Get_Name: WideString;
+Const
+  procName = 'Get_Name';
+  NiveauLog = 1;
+begin
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  Result := Version;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_RightAscension: Double;
+begin
+  CheckConnected;
+  Result := Mount.RightAscension;
+end;
+
+function TTelescope.Get_RightAscensionRate: Double;
+Const
+  procName = 'Get_RightAscensionRate';
+  NiveauLog=0;
+begin
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  result := fRightAscensionRate;
+  LogEndProc(procName + ' ' + FloatToStr(result),NiveauLog);
+end;
+
+function TTelescope.Get_SideOfPier: Integer;
+Const
+  procName = 'Get_SideOfPier';
+  NiveauLog=0;
+begin
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  GerMountSetupSem.Enter;
+  if GerMountSetup.TelescopeZenithOuest then
+    result := pierWest
+  else
+    result := pierEast;
+  GerMountSetupSem.leave;
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TTelescope.Get_SiderealTime: Double;
+begin
+  CheckConnected;
+  Result := Mount.SiderealTime;
+end;
+
+function TTelescope.Get_SiteElevation: Double;
+Const
+  procName = 'Get_SiteElevation';
+  NiveauLog=1;
+begin
+  LogEnterProc(procName,NiveauLog);
+  result := Lieu.Alt;
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TTelescope.Get_SiteLatitude: Double;
+Const
+  procName = 'Get_SiteLatitude';
+  NiveauLog=1;
+begin
+  LogEnterProc(procName,NiveauLog);
+  result := RadDeg(Lieu.Lat);
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TTelescope.Get_SiteLongitude: Double;
+Const
+  procName = 'Get_SiteLongitude';
+  NiveauLog=1;
+begin
+  LogEnterProc(procName,NiveauLog);
+  result := -RadDeg(Lieu.Long);
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TTelescope.Get_Slewing: WordBool;
+Const
+  procName = 'Get_Slewing';
+  NiveauLog = 0;
+begin
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  Result := Mount.Slewing;
+  if Result then
+    LogProc(procName, 'Slewing', NiveauLog)
+  else
+    LogProc(procName, 'Not Slewing', NiveauLog);
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TTelescope.Get_SlewSettleTime: Smallint;
+Const
+  procName = 'Get_SlewSettleTime';
+  NiveauLog=0;
+begin
+  LogEnterProc(procName,NiveauLog);
+  result := 0;
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TTelescope.Get_SupportedActions: IDispatch;
+var
+  L: OleVariant;
+begin
+  L := CreateOleObject('System.Collections.ArrayList');
+  L.Add('PECCodeur');
+  L.Add('RawPositionAlphaInit_arcsecCodeurs');
+  L.Add('RawPositionDeltaInit_arcsecCodeurs');
+  L.Add('RawPositionAlpha_arcsecCodeurs');
+  L.Add('RawPositionDelta_arcsecCodeurs');
+  Result := IDispatch(L);
+end;
+
+function TTelescope.Get_TargetDeclination: Double;
+Const
+  procName = 'Get_TargetDeclination';
+  NiveauLog=0;
+begin
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  if fTargetDECOK then
+    result := Mount.TargetDeclination
+  else
+    AscomError('InvalidOperationException',E_INVALID_OP);
+  LogEndProc(procName,NiveauLog);
+end;
+
+function TTelescope.Get_TargetRightAscension: Double;
+begin
+  NotImpl('TargetRightAscension');
+end;
+
+function TTelescope.Get_Tracking: WordBool;
+begin
+  CheckConnected;
+  Result := Mount.Tracking;
+end;
+
+function TTelescope.Get_TrackingRate: Integer;
+begin
+  CheckConnected;
+  Result := 0;
+end;
+
+function TTelescope.Get_TrackingRates: IDispatch;
+begin
+  Result := TTrackingRates.Create as IDispatch;
+end;
+
+function TTelescope.Get_UTCDate: TDateTime;
+begin
+  CheckConnected;
+  Result := Mount.UTCDate;
+end;
+
+procedure TTelescope.AbortSlew;
+begin
+  NotImpl('AbortSlew');
+end;
+
 procedure TTelescope.CommandBlind(const Command: WideString; Raw: WordBool);
 begin
   NotImpl('CommandBlind');
@@ -863,21 +843,9 @@ begin
   NotImpl('CommandString');
 end;
 
-function TTelescope.AxisRates(Axis: Integer): IDispatch;
+procedure TTelescope.FindHome;
 begin
-  Result := TAxisRates.Create as IDispatch;
-end;
-
-function TTelescope.CanMoveAxis(Axis: Integer): WordBool;
-begin
-  CheckConnected;
-  Result := False;
-end;
-
-function TTelescope.DestinationSideOfPier(RightAscension: Double;
-  Declination: Double): Integer;
-begin
-  NotImpl('DestinationSideOfPier');
+  NotImpl('FindHome');
 end;
 
 procedure TTelescope.MoveAxis(Axis: Integer; Rate: Double);
@@ -885,29 +853,107 @@ begin
   NotImpl('MoveAxis');
 end;
 
-procedure TTelescope.PulseGuide(Direction: Integer; Duration: Integer);
-begin
-  NotImpl('PulseGuide');
-end;
-
-procedure TTelescope.AbortSlew;
-begin
-  NotImpl('AbortSlew');
-end;
-
-procedure TTelescope.FindHome;
-begin
-  NotImpl('FindHome');
-end;
-
 procedure TTelescope.Park;
 begin
   NotImpl('Park');
 end;
 
-procedure TTelescope.Unpark;
+procedure TTelescope.PulseGuide(Direction: Integer; Duration: Integer);
 begin
-  NotImpl('Unpark');
+  NotImpl('PulseGuide');
+end;
+
+procedure TTelescope.Set_Connected(Value: WordBool);
+begin
+  if Value = FConnected then
+    Exit;
+  Mount.Connected := Value;
+  FConnected := Value;
+end;
+
+
+procedure TTelescope.Set_DeclinationRate(Value: Double);
+Const
+  procName = 'Set_DeclinationRate';
+  NiveauLog=0;
+begin
+  CheckConnected;
+  LogEnterProc(procName+' '+FloatToStr(Value),NiveauLog);
+  Mount.DeclinationRate:=Value;
+  LogEndProc(procName,NiveauLog);
+end;
+
+procedure TTelescope.Set_DoesRefraction(Value: WordBool);
+begin
+  NotImpl('DoesRefraction');
+end;
+
+procedure TTelescope.Set_GuideRateDeclination(Value: Double);
+begin
+  NotImpl('GuideRateDeclination');
+end;
+
+procedure TTelescope.Set_GuideRateRightAscension(Value: Double);
+begin
+  NotImpl('GuideRateRightAscension');
+end;
+
+procedure TTelescope.Set_RightAscensionRate(Value: Double);
+begin
+  NotImpl('RightAscensionRate');
+end;
+
+procedure TTelescope.Set_SideOfPier(Value: Integer);
+begin
+  NotImpl('SideOfPier');
+end;
+
+procedure TTelescope.Set_SiteElevation(Value: Double);
+begin
+  NotImpl('SiteElevation');
+end;
+
+procedure TTelescope.Set_SiteLatitude(Value: Double);
+begin
+  NotImpl('SiteLatitude');
+end;
+
+procedure TTelescope.Set_SiteLongitude(Value: Double);
+begin
+  NotImpl('SiteLongitude');
+end;
+
+procedure TTelescope.Set_SlewSettleTime(Value: Smallint);
+begin
+  NotImpl('SlewSettleTime');
+end;
+
+procedure TTelescope.Set_TargetDeclination(Value: Double);
+begin
+  NotImpl('TargetDeclination');
+end;
+
+procedure TTelescope.Set_TargetRightAscension(Value: Double);
+begin
+  NotImpl('TargetRightAscension');
+end;
+
+procedure TTelescope.Set_Tracking(Value: WordBool);
+begin
+  CheckConnected;
+  Mount.Tracking := Value;
+end;
+
+procedure TTelescope.Set_TrackingRate(Value: Integer);
+begin
+  CheckConnected;
+  if Value <> 0 then
+    AscomError('Seul le suivi sideral est disponible', E_INVALID_VALUE);
+end;
+
+procedure TTelescope.Set_UTCDate(Value: TDateTime);
+begin
+  NotImpl('UTCDate');
 end;
 
 procedure TTelescope.SetPark;
@@ -915,19 +961,19 @@ begin
   NotImpl('SetPark');
 end;
 
-procedure TTelescope.SlewToTarget;
+procedure TTelescope.SetupDialog;
 begin
-  NotImpl('SlewToTarget');
+  Mount.SetupDialog;
 end;
 
-procedure TTelescope.SlewToTargetAsync;
+procedure TTelescope.SlewToAltAz(Azimuth: Double; Altitude: Double);
 begin
-  NotImpl('SlewToTargetAsync');
+  NotImpl('SlewToAltAz');
 end;
 
-procedure TTelescope.SyncToTarget;
+procedure TTelescope.SlewToAltAzAsync(Azimuth: Double; Altitude: Double);
 begin
-  NotImpl('SyncToTarget');
+  NotImpl('SlewToAltAzAsync');
 end;
 
 procedure TTelescope.SlewToCoordinates(RightAscension: Double;
@@ -942,25 +988,46 @@ begin
   NotImpl('SlewToCoordinatesAsync');
 end;
 
+procedure TTelescope.SlewToTarget;
+begin
+  NotImpl('SlewToTarget');
+end;
+
+procedure TTelescope.SlewToTargetAsync;
+begin
+  NotImpl('SlewToTargetAsync');
+end;
+
 procedure TTelescope.SyncToCoordinates(RightAscension: Double;
   Declination: Double);
 begin
   NotImpl('SyncToCoordinates');
 end;
 
-procedure TTelescope.SlewToAltAz(Azimuth: Double; Altitude: Double);
-begin
-  NotImpl('SlewToAltAz');
-end;
-
-procedure TTelescope.SlewToAltAzAsync(Azimuth: Double; Altitude: Double);
-begin
-  NotImpl('SlewToAltAzAsync');
-end;
-
 procedure TTelescope.SyncToAltAz(Azimuth: Double; Altitude: Double);
 begin
   NotImpl('SyncToAltAz');
+end;
+
+procedure TTelescope.SyncToTarget;
+begin
+  NotImpl('SyncToTarget');
+end;
+
+procedure TTelescope.Unpark;
+begin
+  NotImpl('Unpark');
+end;
+
+procedure TTelescope.Dispose;
+begin
+  // rien : la duree de vie est geree par COM
+end;
+
+function TTelescope.DestinationSideOfPier(RightAscension: Double;
+  Declination: Double): Integer;
+begin
+  NotImpl('DestinationSideOfPier');
 end;
 
 procedure TTelescopeFactory.UpdateRegistry(Register: Boolean);
