@@ -289,10 +289,10 @@ var
   Bitmap: TBitmap;
   astring: shortstring;
 begin
-  if fTracking then
+  if Mount.Tracking then
   begin
     // **STOP_ALL_Telescope;
-    fTracking := False;
+    Mount.Tracking := False;
     BitBtnSideral.Glyph := BitBtnArret.Glyph;
     LabelSideral.Color := clRed;
   end
@@ -306,7 +306,7 @@ begin
       sendcommand(astring, 0, 0);
     finally
     end;
-    fTracking := True;
+    Mount.Tracking := True;
   end;
 end;
 

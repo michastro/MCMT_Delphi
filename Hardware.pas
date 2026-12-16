@@ -9,8 +9,6 @@ interface
 uses
   System.SysUtils, System.DateUtils, System.SyncObjs, Vcl.ExtCtrls, HiResTim,
   Driver, MCMTTelescope_TLB;
-Function RetrieveDataAlphaDelta: boolean;
-function IsAxisSlewing_Backlash(Axis: integer): boolean;
 
 const
   SITE_LATITUDE = 48.40; // Fontainebleau environ, a ajuster
@@ -25,23 +23,32 @@ type
     FRightAscension: Double; // heures, valide en suivi
     FHourAngle: Double; // heures, valide a l'arret
     FDeclination: Double; // degres
+    procedure ASK_FortelescopeOrientation(Latitude: Double);
+    Procedure CalculePositionMonture;
+    function Calibrate(Alpha, Delta: Double): boolean; stdcall;
+    Function IsMCMTSlewing(Axis: integer): boolean;
+    function IsAxisSlewing_Backlash(Axis: integer): boolean;
+    Function RetrieveDataAlphaDelta: boolean; // NOT IN VCL THREAD
+
+function TelescopeOuest: boolean;
     procedure DoConnect;
     procedure DoDisconnect;
     function Get_AtPark: boolean;
     function Get_Declination: Double;
     function Get_RightAscension: Double;
-    function Get_TargetDeclination:double;
+    function Get_TargetDeclination: Double;
+    function Get_TargetRightAscension: Double;
     function Get_Tracking: boolean;
-    procedure SetTracking(Value: boolean);
+    procedure Set_Tracking(Value: boolean);
     function Get_Connected: boolean;
-    procedure SetConnected(Value: boolean);
+    procedure Set_Connected(Value: boolean);
     function Get_IsPulseGuiding: boolean;
     function Get_PECCodeur: integer;
     function Get_SiderealTime: Double;
-    function Get_Slewing:boolean;
+    function Get_Slewing: boolean;
     function Get_UTCDate: TDateTime;
-    function Get_DeclinationRate:double;
-    procedure Set_DeclinationRate(Value:double);
+    function Get_DeclinationRate: Double;
+    procedure Set_DeclinationRate(Value: Double);
     function SetFreeSpeed(Speed_rad: Double; device: integer): boolean;
     constructor Create;
     destructor Destroy; override;
@@ -53,18 +60,20 @@ type
     function Get_RawPositionDeltaInit_arcsecCodeurs: Double;
     function Get_DestinationSideOfPier(RightAscension, Declination: Double)
       : PierSide;
-    property AtPark:boolean read Get_AtPark;
+    property AtPark: boolean read Get_AtPark;
     property RightAscension: Double read Get_RightAscension;
     property Declination: Double read Get_Declination;
-    property Tracking: boolean read Get_Tracking write SetTracking;
-    property Connected: boolean read Get_Connected write SetConnected;
+    property Tracking: boolean read Get_Tracking write Set_Tracking;
+    property Connected: boolean read Get_Connected write Set_Connected;
     property IsPulseGuiding: boolean read Get_IsPulseGuiding;
     property SiderealTime: Double read Get_SiderealTime;
-    property Slewing:boolean read Get_Slewing;
-    property TargetDeclination: double read Get_TargetDeclination;
+    property Slewing: boolean read Get_Slewing;
+    property TargetDeclination: Double read Get_TargetDeclination;
+    property TargetRightAscension: Double read Get_TargetRightAscension;
     property UTCDate: TDateTime read Get_UTCDate;
     property PECCodeur: integer read Get_PECCodeur;
-    property DeclinationRate:double read Get_DeclinationRate write Set_DeclinationRate;
+    property DeclinationRate: Double read Get_DeclinationRate
+      write Set_DeclinationRate;
     property RawPositionAlpha_arcsecCodeurs: Double
       read Get_RawPositionAlpha_arcsecCodeurs;
     property RawPositionAlphaInit_arcsecCodeurs: Double
@@ -150,54 +159,6 @@ uses Setup32,
   UnitCalcul,
   IdGlobal;
 
-function Range24(H: Double): Double;
-begin
-  Result := H - 24 * Int(H / 24);
-  if Result < 0 then
-    Result := Result + 24;
-end;
-
-/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-procedure WriteToTrace(Data: string);
-var
-  Heure: string;
-begin
-  if TraceEnabled then
-  Begin
-    Heure := TimeToStr(now);
-    if Form2.CheckBoxScroll.Checked then
-    begin
-      Form2.MemoTrace.Lines.Add(Heure + ' ' + Data);
-    end
-    else
-    begin
-      Form2.MemoTrace.Lines.beginupdate;
-      Form2.MemoTrace.Lines.Add(Heure + ' ' + Data);
-      Form2.MemoTrace.Lines.endupdate;
-    end;
-
-  End;
-end;
-
-/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-function TelescopeOuest: boolean;
-begin
-  GerMountSetupSem.Enter;
-  Result := GerMountSetup.TelescopeZenithOuest;
-  GerMountSetupSem.Leave;
-end;
-
-/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-Procedure FreeAllTimers;
-Begin
-  TimerBacklash.Free;
-  TimerDecliPulse.Free;
-  TimerAlphaPulse.Free;
-  TimerPark.Free;
-  TimerRetardateur.Free;
-End;
-
-/// ///////////////////////////////
 Procedure CreateAllTimers;
 Begin
   TimerAlphaPulse := TTimerPulse.Create(nil);
@@ -230,58 +191,93 @@ Begin
 End;
 
 /// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-function Calibrate(Alpha, Delta: Double): boolean; stdcall;
-var
-  AlphaRaw, DeltaRaw: longInt;
+Procedure DisableTimers;
 begin
-  Result := ERROR;
-  If (IsAxisSlewing_Backlash(C_Alpha) = false) then
-  begin
-    If GerMountSetup.Monture_Allemande or GerMountSetup.Monture_FerACheval then
+  Try
+    If (TimerAlphaPulse <> nil) then
+      TimerAlphaPulse.Enabled := false;
+    if (TimerDecliPulse <> nil) then
+      TimerDecliPulse.Enabled := false;
+    if (TimerBacklash <> nil) then
+      TimerBacklash.Enabled := false;
+    if (TimerPark <> nil) then
+      TimerPark.Enabled := false;
+    if (TimerRetardateur <> nil) then
+      TimerRetardateur.Enabled := false;
+  Except
+  End;
+end;
+/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+Procedure FreeAllTimers;
+Begin
+  TimerBacklash.Free;
+  TimerDecliPulse.Free;
+  TimerAlphaPulse.Free;
+  TimerPark.Free;
+  TimerRetardateur.Free;
+End;
+
+/// ///////////////////////////////
+function Range24(H: Double): Double;
+begin
+  Result := H - 24 * Int(H / 24);
+  if Result < 0 then
+    Result := Result + 24;
+end;
+
+/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+function ReturnVersionDLL_str(Index: integer): string;
+Const
+  VersionInfo: array [1 .. 8] of string = ('FileDescription', 'CompanyName',
+    'FileVersion', 'InternalName', 'LegalCopyRight', 'OriginalFileName',
+    'ProductName', 'ProductVersion');
+
+  Version_Inconnue = 'Version inconnue !';
+var
+
+  Handle: DWord;
+  Info: Pointer;
+  InfoData: Pointer;
+  InfoSize: longInt;
+  DataLen: UInt;
+  LangPtr: Pointer;
+  InfoType: string;
+
+begin
+  Result := Version_Inconnue;
+
+  Try
+    InfoSize := GetFileVersionInfoSize(Pchar(McmtXX + '_ASCOM.exe'), Handle);
+
+    If (InfoSize > 0) then
     begin
+      GetMem(Info, InfoSize);
+      Try
+        If GetFileVersionInfo(Pchar(McmtXX + '_ASCOM.exe'), Handle, InfoSize,
+          Info) then
+        begin
+          InfoType := VersionInfo[index];
 
-      // Cannot be put like that here because this can be asked during image
-      // recentering for instance
-      // Put something more intelligent...
-      // ASK_FortelescopeOrientation(Nil);
+          if VerQueryValue(Info, '\VarFileInfo\Translation', LangPtr, DataLen)
+          then
+            InfoType := Format('\StringFileInfo\%0.4x%0.4x\%s'#0,
+              [LoWord(longInt(LangPtr^)), HiWord(longInt(LangPtr^)), InfoType]);
+          if VerQueryValue(Info, @InfoType[1], InfoData, DataLen) then
+            Result := StrPas(Pchar(InfoData)); // Based on FileVersion
+        end;
 
-      If TelescopeOuest then
-      begin
-        Delta := Pi - Delta;
-        Alpha := Alpha + Pi;
-      end;
+      Finally
+        FreeMem(Info, InfoSize);
+      End;
+
     end;
 
-    Remet2Pi(Alpha);
-    ReadAlphaDeltaEncoder(AlphaRaw, DeltaRaw);
-
-    SectionSTSTel.Enter;
-    Try
-      STSTel.AlphaRawPrevious := AlphaRaw;
-      STSTel.DeltaRawPrevious := DeltaRaw;
-
-      STSTel.AlphaCodeurInit := T_2pi * frac(AlphaRaw / SpeedIntMCMT.Resol_AD);
-      STSTel.DeltaCodeurInit := T_2pi * frac(DeltaRaw / SpeedIntMCMT.Resol_DEC);
-      STSTel.AlphaInit := Alpha;
-      STSTel.DeltaInit := Delta;
-      if (STSTel.DeltaInit < 0) then
-        STSTel.DeltaInit := T_2pi + STSTel.DeltaInit;
-
-      STSTel.Alpha := Alpha;
-      STSTel.Delta := Delta;
-
-      STSTel.FirstTime := now;
-      STSTel.atime := now;
-
-    Finally
-      SectionSTSTel.Leave;
-    end;
-    Result := NOERROR;
+  except
+    Result := Version_Inconnue;
   end;
 end;
 
-/// ///////////////////////////////////////////////////////////////////////////
-
+/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 procedure SetVitesseMinMax;
 begin
   VitesseMin[0, 0] := Pas2Deg(SpeedIntMCMT.V_Corr_P_AD, SpeedIntMCMT.Resol_AD);
@@ -313,7 +309,35 @@ begin
 end;
 
 /// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-procedure ASK_FortelescopeOrientation(Latitude: Double);
+procedure WriteToTrace(Data: string);
+var
+  Heure: string;
+begin
+  if TraceEnabled then
+  Begin
+    Heure := TimeToStr(now);
+    if Form2.CheckBoxScroll.Checked then
+    begin
+      Form2.MemoTrace.Lines.Add(Heure + ' ' + Data);
+    end
+    else
+    begin
+      Form2.MemoTrace.Lines.beginupdate;
+      Form2.MemoTrace.Lines.Add(Heure + ' ' + Data);
+      Form2.MemoTrace.Lines.endupdate;
+    end;
+
+  End;
+end;
+
+
+/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+
+
+/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+procedure TMount.ASK_FortelescopeOrientation(Latitude: Double);
 var
   Form_Etat_Telescope: TForm_Etat_Telescope;
   Reg: TRegistry;
@@ -425,107 +449,10 @@ begin
     GerMountSetup.TelescopeZenithOuest := True;
     Logproc(procName, 'Telescope_Est', NiveauLog);
   End;
-
 end;
 
-/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-Function IsMCMTSlewing(Axis: integer): boolean;
-Const
-  procName = 'IsMCMTSlewing';
-
-var
-  RecBuff: array [0 .. 7] of byte;
-  SendBuff: array [0 .. 3] of byte;
-  abyte, numbyte, retry: byte;
-  NbOfBytesWrite, NbOfBytesRead: LongWord;
-  deviceready: integer;
-  HPort: THandle;
-begin
-  Result := false;
-  numbyte := 2;
-  SendBuff[0] := AxeZero + Axis;
-  SendBuff[1] := 255;
-  retry := 3;
-  Result := false;
-  // Read a single byte from Interface
-  Repeat
-    FlushWriteRead(SendBuff, numbyte, NbOfBytesWrite, RecBuff, 1,
-      NbOfBytesRead);
-    abyte := RecBuff[0];
-    retry := retry - 1;
-  until (retry = 0) or (NbOfBytesRead <> 0);
-  if (abyte = 1) then
-    deviceready := 1
-  else
-    deviceready := 0;
-  If (NbOfBytesRead = 0) then
-    raise Exception.Create('Erreur lecture état mouvement ' + Version +
-      ', pas de réponse !');
-  Result := (deviceready = 0); // 0 = pas de mouvements
-end;
-
-/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-function IsAxisSlewing_Backlash(Axis: integer): boolean;
-begin
-  Result := IsMCMTSlewing(Axis) or TimerBacklash.Enabled;
-end;
-
-/// ///////////////////////////////////////////////////////////////
-function ReturnVersionDLL_str(Index: integer): string;
-Const
-  VersionInfo: array [1 .. 8] of string = ('FileDescription', 'CompanyName',
-    'FileVersion', 'InternalName', 'LegalCopyRight', 'OriginalFileName',
-    'ProductName', 'ProductVersion');
-
-  Version_Inconnue = 'Version inconnue !';
-var
-
-  Handle: DWord;
-  Info: Pointer;
-  InfoData: Pointer;
-  InfoSize: longInt;
-  DataLen: UInt;
-  LangPtr: Pointer;
-  InfoType: string;
-
-begin
-  Result := Version_Inconnue;
-
-  Try
-    InfoSize := GetFileVersionInfoSize(Pchar(McmtXX + '_ASCOM.exe'), Handle);
-
-    If (InfoSize > 0) then
-    begin
-      GetMem(Info, InfoSize);
-      Try
-        If GetFileVersionInfo(Pchar(McmtXX + '_ASCOM.exe'), Handle, InfoSize,
-          Info) then
-        begin
-          InfoType := VersionInfo[index];
-
-          if VerQueryValue(Info, '\VarFileInfo\Translation', LangPtr, DataLen)
-          then
-            InfoType := Format('\StringFileInfo\%0.4x%0.4x\%s'#0,
-              [LoWord(longInt(LangPtr^)), HiWord(longInt(LangPtr^)), InfoType]);
-          if VerQueryValue(Info, @InfoType[1], InfoData, DataLen) then
-            Result := StrPas(Pchar(InfoData)); // Based on FileVersion
-        end;
-
-      Finally
-        FreeMem(Info, InfoSize);
-      End;
-
-    end;
-
-  except
-    Result := Version_Inconnue;
-  end;
-end;
-
-/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-Procedure CalculePositionMonture;
+//////////////////////////////////////////////////////////
+Procedure TMount.CalculePositionMonture;
 Const
   procName = 'CalculePositionMonture';
   NiveauLog = 1;
@@ -587,605 +514,57 @@ begin
 end;
 
 /// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-Procedure TTimerPulse.TimerEvent(Sender: TObject); // Arrive apres X ms
-begin
-  Self.Enabled := false;
-  if not(PulseGuideFirmware) then
-    // **    STOPTelescope(StopOrderAlpha, StopOrderDecli);
-    if StopOrderAlpha then
-    begin
-      LEDE.Grey;
-      LEDO.Grey;
-    end;
-  if StopOrderDecli then
-  begin
-    LEDN.Grey;
-    LEDS.Grey;
-  end;
-  IsPulse := false;
-end;
-
-/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-Procedure TTimerBacklash.TimerEvent(Sender: TObject);
+function TMount.Calibrate(Alpha, Delta: Double): boolean; stdcall;
 var
-  MoveStepsAlpha, MoveStepsDelta: integer;
+  AlphaRaw, DeltaRaw: longInt;
 begin
-  Try
-
-    if Flag <> 0 then
-    begin
-      dec(Flag);
-      if Flag = 0 then
-      begin
-        MoveStepsAlpha := 0;
-        MoveStepsDelta := 0;
-
-        if Alpha then
-          MoveStepsAlpha := BackLash.StepAD;
-        if Delta then
-          if BackLash.North then
-            MoveStepsDelta := -BackLash.StepDEC
-          else
-            MoveStepsDelta := BackLash.StepDEC;
-
-        // **       TelescopeMove(MoveStepsAlpha, MoveStepsDelta);
-
-        Enabled := false;
-      end;
-    end
-    else
+  Result := ERROR;
+  If (IsAxisSlewing_Backlash(C_Alpha) = false) then
+  begin
+    If GerMountSetup.Monture_Allemande or GerMountSetup.Monture_FerACheval then
     begin
 
-      if ((IsMCMTSlewing(C_Alpha) = false) and (IsMCMTSlewing(C_Delta) = false))
-      then
+      // Cannot be put like that here because this can be asked during image
+      // recentering for instance
+      // Put something more intelligent...
+      // ASK_FortelescopeOrientation(Nil);
+
+      If TelescopeOuest then
       begin
-        Flag := BackLash.Pause div 1000;
-
-        if Flag = 0 then
-        begin
-          MoveStepsAlpha := 0;
-          MoveStepsDelta := 0;
-          if Alpha then
-            MoveStepsAlpha := BackLash.StepAD;
-          if Delta then
-            if BackLash.North then
-              MoveStepsDelta := -BackLash.StepDEC
-            else
-              MoveStepsDelta := BackLash.StepDEC;
-
-          // **          TelescopeMove(MoveStepsAlpha, MoveStepsDelta);
-          Enabled := false;
-        end;
+        Delta := Pi - Delta;
+        Alpha := Alpha + Pi;
       end;
     end;
-  Finally
-  End;
-end;
 
-/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-Procedure TTimerPark.TimerEvent(Sender: TObject);
-var
-  Alpha_Temp, Delta_Temp, Accuracy: Double;
+    Remet2Pi(Alpha);
+    ReadAlphaDeltaEncoder(AlphaRaw, DeltaRaw);
 
-const
-  procName = 'TTimerPark.TimerEvent';
-
-  (* Main thread *)
-
-begin
-  // Une fois ce timer demarré pour le park, il n'est jamais stoppé ! (!)
-  if ((IsAxisSlewing_Backlash(C_Alpha) = false) and
-    (IsAxisSlewing_Backlash(C_Delta) = false)) then
-  begin
-    case Flag of
-      1:
-        begin
-          Alpha_Temp := CalculeTSL(now + SpeedIntMCMT.GMT / 24, Lieu.Long) -
-            AngleHour;
-          Delta_Temp := Delta;
-          if BackLash.Saved_Park then
-          begin
-            Alpha_Temp := Alpha_Temp + 0.002;
-            // To avoid backlash correction in the last seeker
-            if BackLash.North then
-            begin
-              Delta_Temp := Delta_Temp + 0.002;
-              // To avoid backlash correction in the last seeker
-              if Delta_Temp > Pi_d_2 then
-                Delta_Temp := Pi_d_2;
-            end
-            else
-            begin
-              Delta_Temp := Delta_Temp - 0.002;
-              // To avoid backlash correction in the last seeker
-              if Delta_Temp < -Pi_d_2 then
-                Delta_Temp := -Pi_d_2;
-            end;
-          end;
-          Remet2Pi(Alpha_Temp);
-          // **          InitTelescopeSeeker(Alpha_Temp, Delta_Temp, Lieu.Lat, Lieu.Long,
-          // **            Accuracy);
-          Flag := 0;
-        end;
-      0:
-        begin
-          Alpha_Temp := CalculeTSL(now + SpeedIntMCMT.GMT / 24, Lieu.Long) -
-            AngleHour;
-          Remet2Pi(Alpha_Temp);
-          Delta_Temp := Delta;
-          Enabled := false;
-          // **          InitTelescopeSeeker(Alpha_Temp, Delta_Temp, Lieu.Lat, Lieu.Long,
-          // **            Accuracy);
-          while ((IsAxisSlewing_Backlash(C_Alpha) = True) or
-            (IsAxisSlewing_Backlash(C_Delta) = True)) do
-            WaitMainthread(procName);
-          // **          STOP_ALL_Telescope;
-          is_Parking := false;
-          Park := True;
-          BackLash.Activated := BackLash.Saved_Park;
-        end;
-    end;
-  end;
-end;
-
-/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-Procedure TTimerRetardateur.TimerEvent(Sender: TObject);
-begin
-  Try
-    CalculePositionMonture;
-    (* Renvoie les valeurs actualisées de
-      /  — GerMountSetup.LongitudeHorairePointage
-      /  — GerMountSetup.AnglePolairePointage (pour les montures allemandes
-      /                                        et fer-à-cheval)
-      /  — GerMountSetup.AngleHorairePointage (pour les montures à fourche)
-    *)
-
-    if DabordAlpha
-    { Le mouvement Alpha est déjà déclanché, le mouvement Delta est retardé }
-      and ((GerMountSetup.Monture_Allemande
-      { test d'attente du déclanchement Delta pour une monture allemande }
-      and (DeltaCroissant xor (GerMountSetup.LongitudeHorairePointage <
-      Declanchement)) and (GerMountSetup.LongitudeHorairePointage < Pi_d_2 +
-      GerMountSetup.Angle_horaire_critique_Ouest) and
-      (GerMountSetup.LongitudeHorairePointage > -Pi_d_2 +
-      GerMountSetup.Angle_horaire_critique_Est))
-
-      or { test d'attente du déclanchement Delta pour une monture à fourche }
-      (not(GerMountSetup.Monture_Allemande) and
-      not(GerMountSetup.Monture_FerACheval) and
-      (AlphaCroissant xor (GerMountSetup.AngleHorairePointage < Declanchement)))
-
-      or { test d'attente du déclanchement Delta pour une monture fer-à-cheval }
-      (GerMountSetup.Monture_FerACheval and
-      (AlphaCroissant xor (GerMountSetup.LongitudeHorairePointage <
-      Declanchement))))
-
-    then { Déclanchement du mouvement Delta et arrêt du timer }
-    begin
-      // **      TelescopeMoveAxe(MoveSteps, C_Delta);
-      Enabled := false
-    end;
-
-    if DabordDelta
-    { Le mouvement Delta est déjà déclanché, le mouvement Alpha est retardé
-      Cela ne peut se produire que dans une procédure de retournement
-      sur ordre d'une monture allemande }
-      and (DeltaCroissant xor (GerMountSetup.AnglePolairePointage <
-      Declanchement))
-
-    then { Déclanchement du mouvement Alpha et arrêt du timer }
-    begin
-      // **      TelescopeMoveAxe(MoveSteps, C_Alpha);
-      Enabled := false
-    end;
-
-  Finally
-  End;
-end;
-
-/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-Procedure DisableTimers;
-begin
-  Try
-    If (TimerAlphaPulse <> nil) then
-      TimerAlphaPulse.Enabled := false;
-    if (TimerDecliPulse <> nil) then
-      TimerDecliPulse.Enabled := false;
-    if (TimerBacklash <> nil) then
-      TimerBacklash.Enabled := false;
-    if (TimerPark <> nil) then
-      TimerPark.Enabled := false;
-    if (TimerRetardateur <> nil) then
-      TimerRetardateur.Enabled := false;
-  Except
-  End;
-end;
-/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-Function RetrieveDataAlphaDelta: boolean; // NOT IN VCL THREAD
-var
-  AlphaTemp, DeltaTemp: Double;
-  i: integer;
-  astring, receivestring: ShortString;
-  SIGNE, MMSB, MSB, LSB, LLSB: byte;
-  tempPEC, temp, U: Double;
-  DP: Double;
-  DeltaA: Double;
-  DeltaD: Double;
-  Readtemp: integer;
-  H__, M__, S__: Double;
-  Index_PecC: integer;
-  CasePanel_info_pec: integer;
-  CasePecState2: integer;
-  CasePecState1: integer;
-  position_PECD: Double;
-  delta_time: Double;
-  AH_Park: Double;
-  LTelescopeZenithOuest: boolean;
-  L_DeltaRaw: longInt;
-  L_AlphaRaw: longInt;
-  L_AlphaRawPrevious: longInt;
-  L_DeltaRawPrevious: longInt;
-  L_ATime: Double;
-  L_Alpha: Double;
-  L_Delta: Double;
-  L_AlphaInit: Double;
-  L_AlphaCodeurInit: Double;
-  L_DeltaInit: Double;
-  L_DeltaCodeurInit: Double;
-  S_err: String;
-  Vit: array [0 .. 3] of Double;
-  V: Double;
-Const
-  procName = 'RetrieveDataAlphaDelta_Internal';
-  NiveauLog = 1;
-
-begin
-  Try
+    SectionSTSTel.Enter;
     Try
-      Result := false;
-      DernierRetrieve := now;
-      // delta_time = variation du temps sidéral depuis l'initialisation des codeurs.
-      // En JOURS
-      SectionSTSTel.Enter;
-      Try
-        STSTel.atime := now;
-        L_AlphaRawPrevious := STSTel.AlphaRawPrevious;
-        L_DeltaRawPrevious := STSTel.DeltaRawPrevious;
-        L_ATime := STSTel.atime;
-        L_AlphaInit := STSTel.AlphaInit;
-        L_AlphaCodeurInit := STSTel.AlphaCodeurInit;
-        L_DeltaInit := STSTel.DeltaInit;
-        L_DeltaCodeurInit := STSTel.DeltaCodeurInit;
-        delta_time := (STSTel.atime - STSTel.FirstTime) * OmegaSid;
-        // Bug corrigé 06 MARS 08, bug de minuit!
-      Finally
-        SectionSTSTel.Leave;
-      End;
-      // Delta Time en RADIANS  2Pi = 23h56m04s Temps Local
-      // Lecture encodeurs
-      // AlphaRaw et DeltaRow : position des codeurs sur quatre octets, en micropas
+      STSTel.AlphaRawPrevious := AlphaRaw;
+      STSTel.DeltaRawPrevious := DeltaRaw;
 
-      If (ReadAlphaDeltaEncoder(L_AlphaRaw, L_DeltaRaw) = _ERROR_) then
-      // MCMT toujours branché?
-      begin
-        Try
-          Result := True; // Important sinon mets un message generique
-          DisableTimers;
-        Finally
-          Raise Exception.Create
-            ('Le port COM ne répond plus, pas de communication avec MCMT....');
-        End;
-      end;
-      DeltaA := L_AlphaRaw - L_AlphaRawPrevious;
-      DeltaD := L_DeltaRaw - L_DeltaRawPrevious;
-      // Si c'est une différence trop forte
-      // avec la dernière fois ==> erreur  (plus d'un dizième de tour, soit 36°)
-      { If (abs(DeltaA) > (SpeedIntMCMT.Resol_AD  / 10)) or
-        (abs(DeltaD) > (SpeedIntMCMT.Resol_DEC / 10)) then
-        begin
-        If (ErrorCountRAce>5) then
-        Begin
-        DisableTimers ;
-        S_err:=Format('Erreur critique de lecture des codeurs '+Version+', la différence entre 5 lectures consécutives est trop importante '+
-        ':  RAi=%d,RAf=%d <-> DECi=%d,DECf=%d',
-        [L_AlphaRawPrevious,L_AlphaRaw,L_DeltaRawPrevious,L_DeltaRaw]);
-        Raise Exception.create(S_err)
-        end
-        else
-        Begin
-        Inc(ErrorCountRAce);
-        Result        := True; // Ok fine BUT
-        Exit;                  // Warning so Exit this proc for another trial
-        End;
-        End; }
-      ErrorCountRAce := 0; // Ok reset le compteur
-      Try (* Trace d'une erreur vue par René Roy, assez dur a voir... *)
-        // RA
-        AlphaTemp := 0;
-        AlphaTemp := T_2pi * frac(L_AlphaRaw / SpeedIntMCMT.Resol_AD);
-        If not SpeedIntMCMT.Inv_Codeur_AD then
-          L_Alpha := T_2pi *
-            frac((L_AlphaInit + AlphaTemp - L_AlphaCodeurInit +
-            delta_time) / T_2pi)
-        else
-          L_Alpha := T_2pi *
-            frac((L_AlphaInit - AlphaTemp + L_AlphaCodeurInit +
-            delta_time) / T_2pi);
-        While (L_Alpha >= T_2pi) do
-          L_Alpha := L_Alpha - T_2pi; // G_Alpha est alors compris dans [0,T_pi]
-        // DEC
-        DeltaTemp := 0;
-        DeltaTemp := T_2pi * frac(L_DeltaRaw / SpeedIntMCMT.Resol_DEC);
-      Except
-        On E: Exception do
-        begin
-          S_err := Format('Erreur de calcul : L_AlphaRaw=%d, ' +
-            'SpeedIntMCMT.Resol_AD=%d, ' + 'AlphaTemp=%1.5f, ' +
-            'L_AlphaInit=%1.5f, ' + 'L_AlphaCodeurInit=%1.5f, ' +
-            'delta_time=%1.5f, ' + 'L_Alpha=%1.5f, ' +
+      STSTel.AlphaCodeurInit := T_2pi * frac(AlphaRaw / SpeedIntMCMT.Resol_AD);
+      STSTel.DeltaCodeurInit := T_2pi * frac(DeltaRaw / SpeedIntMCMT.Resol_DEC);
+      STSTel.AlphaInit := Alpha;
+      STSTel.DeltaInit := Delta;
+      if (STSTel.DeltaInit < 0) then
+        STSTel.DeltaInit := T_2pi + STSTel.DeltaInit;
 
-            'L_DeltaRaw=%d, ' + 'SpeedIntMCMT.Resol_DEC=%d, ' +
-            'DeltaTemp=%1.5f, ' + 'Exception=%s',
+      STSTel.Alpha := Alpha;
+      STSTel.Delta := Delta;
 
-            [L_AlphaRaw, SpeedIntMCMT.Resol_AD, AlphaTemp, L_AlphaInit,
-            L_AlphaCodeurInit, delta_time, L_Alpha,
+      STSTel.FirstTime := now;
+      STSTel.atime := now;
 
-            L_DeltaRaw, SpeedIntMCMT.Resol_DEC, DeltaTemp, E.Message]);
-
-          raise Exception.Create(S_err);
-        end;
-      End;
-      If SpeedIntMCMT.Inv_Codeur_DEC then
-      begin
-        L_Delta := L_DeltaInit + DeltaTemp - L_DeltaCodeurInit;
-        Logproc(procName, 'GDelta1 ' + FloatToStr(L_DeltaInit) + ' ' +
-          FloatToStr(DeltaTemp) + ' ' + FloatToStr(L_DeltaCodeurInit),
-          NiveauLog);
-      end
-      else
-      begin
-        L_Delta := -DeltaTemp + L_DeltaInit + L_DeltaCodeurInit;
-        Logproc(procName, 'GDelta2 ' + FloatToStr(L_DeltaInit) + ' ' +
-          FloatToStr(DeltaTemp) + ' ' + FloatToStr(L_DeltaCodeurInit),
-          NiveauLog);
-      end;
-      L_Delta := (T_2pi) * frac(L_Delta / (T_2pi));
-      Remet2Pi(L_Delta);
-      if (L_Delta > Pi_d_2) and (L_Delta <= 3 * Pi_d_2) then
-      begin
-        if GerMountSetup.Monture_Allemande or GerMountSetup.Monture_FerACheval
-        then
-          LTelescopeZenithOuest := True;
-        L_Delta := Pi - L_Delta;
-        L_Alpha := L_Alpha + Pi;
-      end
-      else
-      begin
-        if L_Delta >= (3 * Pi / 2) then
-          L_Delta := L_Delta - T_2pi;
-        if GerMountSetup.Monture_Allemande or GerMountSetup.Monture_FerACheval
-        then
-        begin
-          LTelescopeZenithOuest := false;
-          Logproc(procName, 'Met à est', NiveauLog);
-        end;
-      end;
-      // Sauve l'etat du telescope
-      if GerMountSetup.Monture_Allemande or GerMountSetup.Monture_FerACheval
-      then
-        WriteBoolToReg('TelescopeZenithOuest', LTelescopeZenithOuest);
-      GerMountSetupSem.Enter;
-      GerMountSetup.TelescopeZenithOuest := LTelescopeZenithOuest;
-      GerMountSetupSem.Leave;
-      Remet2Pi(L_Alpha); // G_Alpha est alors compris dans [0;T_pi]
-      FactVitesse := SpeedIntMCMT.V_Guidage_AD;
-      // EcritLog(Format('FactVitesse1:%5.4f', [FactVitesse]));
-      // EcritLog(Format('fFactVitesse1:%5.4f', [fFactVitesse]));
-      // AH_Park     := AH(long, G_Alpha, GMT);
-      // GAlpha_Park := G_Alpha;
-      // GDelta_Park := G_Delta;
-      If Not IsAxisSlewing_Backlash(C_Alpha) then
-      begin
-        Logproc(procName, 'No Slewing...', NiveauLog);
-        astring := 'r' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) + AnsiChar(0);
-        receivestring := sendcommand(astring, 11, 0);
-        If (receivestring <> '') then
-          if (ord(receivestring[4]) <> 0) or (ord(receivestring[3]) <> 0) or
-            (ord(receivestring[2]) <> 0) or (ord(receivestring[1]) <> 0) then
-          begin
-            PECSection.Enter;
-            Try
-              Index_PecC := ord(receivestring[5]);
-              ExternalMCMT_PEC.PEC_Step := ord(receivestring[7]) + 256 *
-                ord(receivestring[6]);
-              // EcritLog(Format('PEC_Step:%d', [ExternalMCMT_PEC.PEC_Step]));
-              if not SpeedIntMCMT.Inv_Codeur_AD then
-                ExternalMCMT_PEC.PEC_Step := SpeedIntMCMT.MPasParTour_DEC -
-                  ExternalMCMT_PEC.PEC_Step;
-              fCodeurPEC := ExternalMCMT_PEC.PEC_Step;
-              // EcritLog(Format('fCodeurPEC:%d', [fCodeurPEC]));
-              // EcritLog(Format('fCodeurPEC_Old:%d', [fCodeurPEC_Old]));
-
-              PECSection.Enter;
-              Try
-                if (fCodeurPEC < fCodeurPEC_Old) then
-                  temp := fCodeurPEC + SpeedIntMCMT.MPasParTour_AD -
-                    fCodeurPEC_Old
-                else
-                  temp := fCodeurPEC - fCodeurPEC_Old;
-                temp := 3600 * (360 / Reduc_AD) *
-                  frac(temp / SpeedIntMCMT.MPasParTour_AD);
-                fCodeur_Arcsec := fCodeur_Arcsec + temp;
-                fCodeurPEC_Old := fCodeurPEC;
-              Finally
-                PECSection.Leave;
-              End;
-              // EcritLog(Format('SpeedIntMCMT.MPasParTour_AD:%d',
-              // [SpeedIntMCMT.MPasParTour_AD]));
-
-            Finally
-              PECSection.Leave;
-            End;
-            Readtemp := 2 * (ord(receivestring[9]) + 256 *
-              ord(receivestring[8]));
-            if not SpeedIntMCMT.Inv_Codeur_AD then
-              Readtemp := SpeedIntMCMT.MPasParTour_DEC - Readtemp;
-          end;
-        if Length(receivestring) >= 11 then
-        begin
-          CasePanel_info_pec := (ord(receivestring[10]) and 15);
-          CasePecState1 := ord(receivestring[10]);
-          CasePecState2 := ord(receivestring[11]);
-        end;
-        temp := AH(Lieu.Long, L_Alpha, SpeedIntMCMT.GMT) * 12 / Pi;
-        H__ := Int(temp);
-        M__ := Int((abs(temp) - abs(H__)) * 60);
-        S__ := 60 * frac((abs(temp) - abs(H__)) * 60);
-        if fTrackingDemande <> fTrackingRate then
-        begin
-          fTrackingRate := fTrackingDemande;
-          if fTrackingRate = 0 then
-          begin
-            if not(MCMT2021) then
-              V := 80000000 / FactVitesse
-            else
-              V := 150000000 / FactVitesse - 1;
-            MMSB := HH(round(abs(V)));
-            MSB := LH(round(abs(V)));
-            LSB := HL(round(abs(V)));
-            LLSB := LL(round(abs(V)));
-            SIGNE := 0;
-            if (V > 0) then
-              SIGNE := 1;
-            astring := 'R' + AnsiChar(MMSB) + AnsiChar(MSB) + AnsiChar(LSB) +
-              AnsiChar(LLSB) + AnsiChar(SIGNE);
-            sendcommand(astring, 0, 0);
-          end;
-        end;
-
-        if ((ExternalMCMT_PEC.Activated) or (fTrackingRate <> 0)) and
-          (IsAxisSlewing_Backlash(C_Alpha) = false) then
-        begin
-          if now - StampCorrection > 0.000009259 then
-          // pas de correction si la derniere moins de 0.8s
-          begin
-            case fTrackingRate of
-              1:
-                FactVitesse := FactVitesse * 0.976331; // Lunaire
-              2:
-                FactVitesse := FactVitesse * 0.997274; // Solaire
-              3:
-                FactVitesse := FactVitesse / getKingSpeedCorrection(AH_Park,
-                  L_Delta, Lieu.Lat);
-            end;
-            StampCorrection := now;
-            if ExternalMCMT_PEC.Activated then
-            begin
-              PECSection.Enter;
-              Try
-                position_PECD := fPeriodeFondamentale *
-                  frac(ExternalMCMT_PEC.PEC_Step /
-                  SpeedIntMCMT.MPasParTour_DEC);
-                // EcritLog(format('%d',[ExternalMCMT_PEC.PEC_Step]));
-                // derivation de 15.041*t + A0*cos(2Pi*n0/Fondamentale*(X + Phi0))+
-                // A1*cos(2Pi*n1/Fondamentale*(X + Phi1))+
-                // A2*cos(2Pi*n2/Fondamentale*(X + Phi2))+
-                // A3*cos(2Pi*n3/Fondamentale*(X + Phi3))
-                // soit donc:
-                // 15.041
-                // -A0*2Pi*n0/Fondamentale*sin(2Pi*n0/Fondamentale*(X + Phi0))*15.041
-                // -A1*2Pi*n1/Fondamentale*sin(2Pi*n1/Fondamentale*(X + Phi1))*15.041
-                // -A2*2Pi*n2/Fondamentale*sin(2Pi*n2/Fondamentale*(X + Phi2))*15.041
-                // -A3*2Pi*n3/Fondamentale*sin(2Pi*n3/Fondamentale*(X + Phi3))*15.041
-                // si DP=2Pi/Fondamentale
-                // soit donc:
-                // *15.041
-                // -15.041*DP*(A0*n0*sin(DP*n0(X + Phi0)+
-                // 15.041*A1*n1*sin(DP*n1(X + Phi1)+
-                // 15.041*A2*n2*sin(DP*n2(X + Phi2)+
-                // 15.041*A3*n3*sin(DP*n3(X + Phi2))
-                tempPEC := 0;
-                DP := T_2pi / fPeriodeFondamentale;
-                For i := 0 to MaxPECHarmos do
-                begin
-                  if ExternalMCMT_PEC.Amplitude[i] = 0 then
-                    continue;
-                  // U:=DP*(A0*n0*sin(DP*(X + Phi0)+
-                  // A1*n1*sin(DP*n1*(X + Phi1)+
-                  // A2*n2*sin(DP*n2*(X + Phi2)+
-                  // A3*n3*sin(DP*n3*(X + Phi3))   c'est une portion de la vitesse de base 15.041
-
-                  U := DP * ExternalMCMT_PEC.Amplitude[i] *
-                    ExternalMCMT_PEC.Ordre[i] *
-                    sin(DP * ExternalMCMT_PEC.Ordre[i] *
-                    (position_PECD + ExternalMCMT_PEC.Phase[i]));
-                  Vit[i] := U;
-                  tempPEC := tempPEC + U;
-                end;
-              Finally
-                PECSection.Leave;
-              End;
-              // EcritLog(format('%2.6f , %2.6f , %2.6f , %2.6f',[Vit[0],Vit[1],Vit[2],Vit[3]]));
-              // Sinus derivative is negative !
-              // 1 is derivatif of X
-              tempPEC := 1 - tempPEC;
-              FactVitesse := FactVitesse * tempPEC;
-              // EcritLog(Format('FactVitesse3:%5.4f', [FactVitesse]));
-              // EcritLog(Format('fFactVitesse3:%5.4f', [fFactVitesse]));
-              // EcritLog(format('Vitesse resultante:%2.6f',[SpeedIntMCMT.V_Guidage_AD/FactVitesse*15.04]));
-
-            end;
-
-            fFactVitesse := SpeedIntMCMT.V_Guidage_AD / FactVitesse;
-            // EcritLog(Format('FactVitesse4:%5.4f', [FactVitesse]));
-            // EcritLog(Format('fFactVitesse4:%5.4f', [fFactVitesse]));
-            // EcritLog(Format('SpeedIntMCMT.V_Guidage_AD:%',
-            // [SpeedIntMCMT.V_Guidage_AD]));
-            if not(MCMT2021) then
-              FactVitesse := 80000000 / FactVitesse
-            else
-              FactVitesse := 150000000 / FactVitesse - 1;
-            MMSB := HH(round(abs(FactVitesse)));
-            MSB := LH(round(abs(FactVitesse)));
-            LSB := HL(round(abs(FactVitesse)));
-            LLSB := LL(round(abs(FactVitesse)));
-            SIGNE := 0;
-            if (FactVitesse > 0) then
-              SIGNE := 1;
-            astring := 'R' + AnsiChar(MMSB) + AnsiChar(MSB) + AnsiChar(LSB) +
-              AnsiChar(LLSB) + AnsiChar(SIGNE);
-            sendcommand(astring, 0, 0);
-          end; // KING_Activated ExternalMCMT_PEC.Activated
-        end
-        else
-          fFactVitesse := 1;
-      end; // RA moves
-      SectionSTSTel.Enter;
-      STSTel.Delta := L_Delta;
-      STSTel.Alpha := L_Alpha;
-      STSTel.AlphaRaw := L_AlphaRaw;
-      STSTel.DeltaRaw := L_DeltaRaw;
-      STSTel.AlphaPointage := L_Alpha;
-      STSTel.DeltaPointage := L_Delta;
-      STSTel.AlphaRawPrevious := L_AlphaRaw; // Previous data
-      STSTel.DeltaRawPrevious := L_DeltaRaw;
-      SectionSTSTel.Leave;
-      Result := True; // Ok fine
     Finally
-    End;
-  Except
-    On E: Exception do
-    begin
-      Raise Exception.Create('Erreur ' + Version +
-        ', lecture périodique des codeurs -> ' + E.Message);
+      SectionSTSTel.Leave;
     end;
-  End;
+    Result := NOERROR;
+  end;
 end;
 
-/// //////////////////////////////////////////////////////////////////////
+/// ///////////////////////////////////////////////////////////////////////////
 constructor TMount.Create;
 begin
   inherited;
@@ -1198,58 +577,6 @@ destructor TMount.Destroy;
 begin
   FLock.Free;
   inherited;
-end;
-
-function TMount.Get_AtPark: Boolean;
-const
-  procName = 'Get_AtPark_Core';
-  NiveauLog=1;
-Var
-  STrace: string;
-begin
-  LogEnterProc(procName,NiveauLog);
-  Result := fParked;
-  LogEndProc(procName,NiveauLog);
-  if fParked then
-    STrace := 'AtPark=true'
-  else
-    STrace := 'AtPark=false';
-  WriteToTrace(STrace);
-end;
-
-function TMount.Get_UTCDate: TDateTime;
-Const
-  procName = 'Get_UTCDate';
-  NiveauLog=0;
-begin
-  LogEnterProc(procName,NiveauLog);
-  result := Now - OffsetFromUTC;
-  LogEndProc(procName,NiveauLog);
-end;
-
-function TMount.Get_Slewing: boolean;
-Const
-  procName = 'Get_Slewing';
-  NiveauLog=1;
-Var
-  STrace: string;
-begin
-  LogEnterProc(procName,NiveauLog);
-  if (IsAxisSlewing_Backlash(C_Alpha) = True) or
-    (IsAxisSlewing_Backlash(C_Delta) = True) then
-    Result := True
-  else
-    Result := false;
-  if Result then
-  begin
-    STrace := 'Slewing=true';
-  end
-  else
-  begin
-    STrace := 'Slewing=false';
-  end;
-  WriteToTrace(STrace);
-  LogEndProc(procName,NiveauLog);
 end;
 
 procedure TMount.DoConnect;
@@ -2536,6 +1863,23 @@ begin
   End;
 end;
 
+function TMount.Get_AtPark: boolean;
+const
+  procName = 'Get_AtPark_Core';
+  NiveauLog = 1;
+Var
+  STrace: string;
+begin
+  LogEnterProc(procName, NiveauLog);
+  Result := fParked;
+  LogEndProc(procName, NiveauLog);
+  if fParked then
+    STrace := 'AtPark=true'
+  else
+    STrace := 'AtPark=false';
+  WriteToTrace(STrace);
+end;
+
 function TMount.Get_Connected: boolean;
 Const
   procName = 'Get_Connected';
@@ -2581,28 +1925,116 @@ end;
 function TMount.Get_DeclinationRate: Double;
 Const
   procName = 'Get_DeclinationRate';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
-  LogEnterProc(procName,NiveauLog);
-  result := fDeclinationRate;
-  LogEndProc(procName + ' ' + FloatToStr(result),NiveauLog);
+  LogEnterProc(procName, NiveauLog);
+  Result := fDeclinationRate;
+  LogEndProc(procName + ' ' + FloatToStr(Result), NiveauLog);
 end;
 
-function Tmount.Get_IsPulseGuiding: boolean;
+function TMount.Get_DestinationSideOfPier(RightAscension, Declination: Double)
+  : PierSide;
+Var
+  AngleHoraire, Ra_Dest: Double;
+begin
+  Ra_Dest := RightAscension / 12 * Pi;
+  Result := pierUnknown;
+  AngleHoraire := AH(Lieu.Long, Ra_Dest, SpeedIntMCMT.GMT);
+
+  If GerMountSetup.Monture_Allemande then
+  begin
+    If (AngleHoraire < +GerMountSetup.Angle_Horaire_Retournement) or
+      (AngleHoraire >= Pi + GerMountSetup.Angle_Horaire_Retournement) then
+      Result := PierWest // Mount_TUBE_WEST_Orientation
+    else
+      Result := PierEast; // Mount_TUBE_EST_Orientation
+  end;
+
+  If GerMountSetup.Monture_FerACheval then
+  begin
+    If (AngleHoraire < +GerMountSetup.Angle_Horaire_Retournement) or
+      (AngleHoraire >= -Pi + GerMountSetup.Angle_Horaire_Retournement)
+
+    then
+      Result := PierWest // Mount_TUBE_WEST_Orientation
+    else
+      Result := PierEast; // Mount_TUBE_EST_Orientation
+  end;
+end;
+
+function TMount.Get_IsPulseGuiding: boolean;
 Const
   procName = 'Get_IsPulseGuiding_Core';
-  NiveauLog=1;
+  NiveauLog = 1;
 Var
   STrace: string;
 begin
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   Result := (TimerAlphaPulse.IsPulse or TimerDecliPulse.IsPulse);
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
   if Result then
     STrace := 'IsPulseGuiding=true'
   else
     STrace := 'IsPulseGuiding=false';
   WriteToTrace(STrace);
+end;
+
+function TMount.Get_PECCodeur: integer;
+begin
+  Result := fCodeurPEC;
+end;
+
+function TMount.Get_RawPositionAlpha_arcsecCodeurs: Double;
+var
+  temp: Double;
+Const
+  procName = 'Get_RawPositionAlpha_arcsecCodeurs';
+  NiveauLog = 0;
+begin
+  LogEnterProc(procName, NiveauLog);
+  PECSection.Enter;
+  Try
+    if (fCodeurPEC < fCodeurPEC_Old) then
+      temp := fCodeurPEC + SpeedIntMCMT.MPasParTour_AD - fCodeurPEC_Old
+    else
+      temp := fCodeurPEC - fCodeurPEC_Old;
+    Logproc('RawPositionAlpha_arcsecCodeurs fcodeur', IntToStr(fCodeurPEC),
+      NiveauLog);
+    temp := 3600 * (360 / SpeedIntMCMT.Reduc_AD) *
+      frac(temp / SpeedIntMCMT.MPasParTour_AD);
+    Logproc('RawPositionAlpha_arcsecCodeurs temp', FloatToStr(temp), NiveauLog);
+    fCodeur_Arcsec := fCodeur_Arcsec + temp;
+    Result := fCodeur_Arcsec;
+    Logproc('RawPositionAlpha_arcsecCodeurs result', FloatToStr(Result),
+      NiveauLog);
+    fCodeurPEC_Old := fCodeurPEC;
+  Finally
+    PECSection.Leave;
+  End;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TMount.Get_RawPositionDelta_arcsecCodeurs: Double;
+begin
+  Result := 0;
+end;
+
+function TMount.Get_RawPositionAlphaInit_arcsecCodeurs: Double;
+begin
+  PECSection.Enter;
+  Try
+    fCodeurPEC_Old := fCodeurPEC;
+    fCodeur_Arcsec := 3600 * (360 / SpeedIntMCMT.Reduc_AD) *
+      frac(fCodeurPEC / SpeedIntMCMT.MPasParTour_AD);
+    Result := 0;
+  Finally
+    PECSection.Leave;
+  End;
+end;
+
+function TMount.Get_RawPositionDeltaInit_arcsecCodeurs: Double;
+begin
+  Result := 0;
 end;
 
 function TMount.Get_RightAscension: Double;
@@ -2630,12 +2062,48 @@ begin
   end;
 end;
 
+function TMount.Get_SiderealTime: Double;
+Const
+  procName = 'Get_SiderealTime';
+  NiveauLog = 0;
+begin
+  LogEnterProc(procName, NiveauLog);
+  Result := CalculeTSL(now + SpeedIntMCMT.GMT / 24, Lieu.Long) * 12 / Pi;
+  WriteToTrace('SiderealTime-->' + FloatToStr(Result));
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TMount.Get_Slewing: boolean;
+Const
+  procName = 'Get_Slewing';
+  NiveauLog = 1;
+Var
+  STrace: string;
+begin
+  LogEnterProc(procName, NiveauLog);
+  if (IsAxisSlewing_Backlash(C_Alpha) = True) or
+    (IsAxisSlewing_Backlash(C_Delta) = True) then
+    Result := True
+  else
+    Result := false;
+  if Result then
+  begin
+    STrace := 'Slewing=true';
+  end
+  else
+  begin
+    STrace := 'Slewing=false';
+  end;
+  WriteToTrace(STrace);
+  LogEndProc(procName, NiveauLog);
+end;
+
 function TMount.Get_TargetDeclination: Double;
 Const
-  procName = 'Get_TargetDeclination_Core';
-  NiveauLog=0;
+  procName = 'Get_TargetDeclination';
+  NiveauLog = 0;
 begin
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   if fTargetDecOK then
   begin
     Result := fTargetDeclination;
@@ -2644,9 +2112,28 @@ begin
   else
   begin
     WriteToTrace('TargetDeclination-->Error');
-    AscomError('Target declination not available',E_INVALID_OP);
+    AscomError('TargetDeclination not available', E_INVALID_OP);
   end;
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TMount.Get_TargetRightAscension: Double;
+Const
+  procName = 'Get_TargetRightAscension';
+  NiveauLog = 0;
+begin
+  LogEnterProc(procName, NiveauLog);
+  if fTargetRaOK then
+  begin
+    Result := fTargetRightAscension;
+    WriteToTrace('TargetRightAscension-->' + FloatToStr(Result));
+  end
+  else
+  begin
+    WriteToTrace('TargetRightAscension-->Error');
+    AscomError('TargetRightAscension not available', E_INVALID_OP);
+  end;
+  LogEndProc(procName, NiveauLog);
 end;
 
 function TMount.Get_Tracking: boolean;
@@ -2666,7 +2153,442 @@ begin
   LogEndProc(procName, NiveauLog);
 end;
 
-procedure TMount.SetConnected(Value: boolean);
+function TMount.Get_UTCDate: TDateTime;
+Const
+  procName = 'Get_UTCDate';
+  NiveauLog = 0;
+begin
+  LogEnterProc(procName, NiveauLog);
+  Result := now - OffsetFromUTC;
+  LogEndProc(procName, NiveauLog);
+end;
+
+function TMount.IsAxisSlewing_Backlash(Axis: integer): boolean;
+begin
+  Result := IsMCMTSlewing(Axis) or TimerBacklash.Enabled;
+end;
+
+/// ///////////////////////////////////////////////////////////////
+Function TMount.IsMCMTSlewing(Axis: integer): boolean;
+Const
+  procName = 'IsMCMTSlewing';
+
+var
+  RecBuff: array [0 .. 7] of byte;
+  SendBuff: array [0 .. 3] of byte;
+  abyte, numbyte, retry: byte;
+  NbOfBytesWrite, NbOfBytesRead: LongWord;
+  deviceready: integer;
+  HPort: THandle;
+begin
+  Result := false;
+  numbyte := 2;
+  SendBuff[0] := AxeZero + Axis;
+  SendBuff[1] := 255;
+  retry := 3;
+  Result := false;
+  // Read a single byte from Interface
+  Repeat
+    FlushWriteRead(SendBuff, numbyte, NbOfBytesWrite, RecBuff, 1,
+      NbOfBytesRead);
+    abyte := RecBuff[0];
+    retry := retry - 1;
+  until (retry = 0) or (NbOfBytesRead <> 0);
+  if (abyte = 1) then
+    deviceready := 1
+  else
+    deviceready := 0;
+  If (NbOfBytesRead = 0) then
+    raise Exception.Create('Erreur lecture état mouvement ' + Version +
+      ', pas de réponse !');
+  Result := (deviceready = 0); // 0 = pas de mouvements
+end;
+
+/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+Function TMount.RetrieveDataAlphaDelta: boolean; // NOT IN VCL THREAD
+var
+  AlphaTemp, DeltaTemp: Double;
+  i: integer;
+  astring, receivestring: ShortString;
+  SIGNE, MMSB, MSB, LSB, LLSB: byte;
+  tempPEC, temp, U: Double;
+  DP: Double;
+  DeltaA: Double;
+  DeltaD: Double;
+  Readtemp: integer;
+  H__, M__, S__: Double;
+  Index_PecC: integer;
+  CasePanel_info_pec: integer;
+  CasePecState2: integer;
+  CasePecState1: integer;
+  position_PECD: Double;
+  delta_time: Double;
+  AH_Park: Double;
+  LTelescopeZenithOuest: boolean;
+  L_DeltaRaw: longInt;
+  L_AlphaRaw: longInt;
+  L_AlphaRawPrevious: longInt;
+  L_DeltaRawPrevious: longInt;
+  L_ATime: Double;
+  L_Alpha: Double;
+  L_Delta: Double;
+  L_AlphaInit: Double;
+  L_AlphaCodeurInit: Double;
+  L_DeltaInit: Double;
+  L_DeltaCodeurInit: Double;
+  S_err: String;
+  Vit: array [0 .. 3] of Double;
+  V: Double;
+Const
+  procName = 'RetrieveDataAlphaDelta_Internal';
+  NiveauLog = 1;
+
+begin
+  LTelescopeZenithOuest := TelescopeOuest;
+  Try
+    Try
+      Result := false;
+      DernierRetrieve := now;
+      // delta_time = variation du temps sidéral depuis l'initialisation des codeurs.
+      // En JOURS
+      SectionSTSTel.Enter;
+      Try
+        STSTel.atime := now;
+        L_AlphaRawPrevious := STSTel.AlphaRawPrevious;
+        L_DeltaRawPrevious := STSTel.DeltaRawPrevious;
+        L_ATime := STSTel.atime;
+        L_AlphaInit := STSTel.AlphaInit;
+        L_AlphaCodeurInit := STSTel.AlphaCodeurInit;
+        L_DeltaInit := STSTel.DeltaInit;
+        L_DeltaCodeurInit := STSTel.DeltaCodeurInit;
+        delta_time := (STSTel.atime - STSTel.FirstTime) * OmegaSid;
+        // Bug corrigé 06 MARS 08, bug de minuit!
+      Finally
+        SectionSTSTel.Leave;
+      End;
+      // Delta Time en RADIANS  2Pi = 23h56m04s Temps Local
+      // Lecture encodeurs
+      // AlphaRaw et DeltaRow : position des codeurs sur quatre octets, en micropas
+
+      If (ReadAlphaDeltaEncoder(L_AlphaRaw, L_DeltaRaw) = _ERROR_) then
+      // MCMT toujours branché?
+      begin
+        Try
+          Result := True; // Important sinon mets un message generique
+          DisableTimers;
+        Finally
+          Raise Exception.Create
+            ('Le port COM ne répond plus, pas de communication avec MCMT....');
+        End;
+      end;
+      DeltaA := L_AlphaRaw - L_AlphaRawPrevious;
+      DeltaD := L_DeltaRaw - L_DeltaRawPrevious;
+      // Si c'est une différence trop forte
+      // avec la dernière fois ==> erreur  (plus d'un dizième de tour, soit 36°)
+      { If (abs(DeltaA) > (SpeedIntMCMT.Resol_AD  / 10)) or
+        (abs(DeltaD) > (SpeedIntMCMT.Resol_DEC / 10)) then
+        begin
+        If (ErrorCountRAce>5) then
+        Begin
+        DisableTimers ;
+        S_err:=Format('Erreur critique de lecture des codeurs '+Version+', la différence entre 5 lectures consécutives est trop importante '+
+        ':  RAi=%d,RAf=%d <-> DECi=%d,DECf=%d',
+        [L_AlphaRawPrevious,L_AlphaRaw,L_DeltaRawPrevious,L_DeltaRaw]);
+        Raise Exception.create(S_err)
+        end
+        else
+        Begin
+        Inc(ErrorCountRAce);
+        Result        := True; // Ok fine BUT
+        Exit;                  // Warning so Exit this proc for another trial
+        End;
+        End; }
+      ErrorCountRAce := 0; // Ok reset le compteur
+      Try (* Trace d'une erreur vue par René Roy, assez dur a voir... *)
+        // RA
+        AlphaTemp := 0;
+        AlphaTemp := T_2pi * frac(L_AlphaRaw / SpeedIntMCMT.Resol_AD);
+        If not SpeedIntMCMT.Inv_Codeur_AD then
+          L_Alpha := T_2pi *
+            frac((L_AlphaInit + AlphaTemp - L_AlphaCodeurInit +
+            delta_time) / T_2pi)
+        else
+          L_Alpha := T_2pi *
+            frac((L_AlphaInit - AlphaTemp + L_AlphaCodeurInit +
+            delta_time) / T_2pi);
+        While (L_Alpha >= T_2pi) do
+          L_Alpha := L_Alpha - T_2pi; // G_Alpha est alors compris dans [0,T_pi]
+        // DEC
+        DeltaTemp := 0;
+        DeltaTemp := T_2pi * frac(L_DeltaRaw / SpeedIntMCMT.Resol_DEC);
+      Except
+        On E: Exception do
+        begin
+          S_err := Format('Erreur de calcul : L_AlphaRaw=%d, ' +
+            'SpeedIntMCMT.Resol_AD=%d, ' + 'AlphaTemp=%1.5f, ' +
+            'L_AlphaInit=%1.5f, ' + 'L_AlphaCodeurInit=%1.5f, ' +
+            'delta_time=%1.5f, ' + 'L_Alpha=%1.5f, ' +
+
+            'L_DeltaRaw=%d, ' + 'SpeedIntMCMT.Resol_DEC=%d, ' +
+            'DeltaTemp=%1.5f, ' + 'Exception=%s',
+
+            [L_AlphaRaw, SpeedIntMCMT.Resol_AD, AlphaTemp, L_AlphaInit,
+            L_AlphaCodeurInit, delta_time, L_Alpha,
+
+            L_DeltaRaw, SpeedIntMCMT.Resol_DEC, DeltaTemp, E.Message]);
+
+          raise Exception.Create(S_err);
+        end;
+      End;
+      If SpeedIntMCMT.Inv_Codeur_DEC then
+      begin
+        L_Delta := L_DeltaInit + DeltaTemp - L_DeltaCodeurInit;
+        Logproc(procName, 'GDelta1 ' + FloatToStr(L_DeltaInit) + ' ' +
+          FloatToStr(DeltaTemp) + ' ' + FloatToStr(L_DeltaCodeurInit),
+          NiveauLog);
+      end
+      else
+      begin
+        L_Delta := -DeltaTemp + L_DeltaInit + L_DeltaCodeurInit;
+        Logproc(procName, 'GDelta2 ' + FloatToStr(L_DeltaInit) + ' ' +
+          FloatToStr(DeltaTemp) + ' ' + FloatToStr(L_DeltaCodeurInit),
+          NiveauLog);
+      end;
+      L_Delta := (T_2pi) * frac(L_Delta / (T_2pi));
+      Remet2Pi(L_Delta);
+      if (L_Delta > Pi_d_2) and (L_Delta <= 3 * Pi_d_2) then
+      begin
+        if GerMountSetup.Monture_Allemande or GerMountSetup.Monture_FerACheval
+        then
+          LTelescopeZenithOuest := True;
+        L_Delta := Pi - L_Delta;
+        L_Alpha := L_Alpha + Pi;
+      end
+      else
+      begin
+        if L_Delta >= (3 * Pi / 2) then
+          L_Delta := L_Delta - T_2pi;
+        if GerMountSetup.Monture_Allemande or GerMountSetup.Monture_FerACheval
+        then
+        begin
+          LTelescopeZenithOuest := false;
+          Logproc(procName, 'Met à est', NiveauLog);
+        end;
+      end;
+      // Sauve l'etat du telescope
+      if GerMountSetup.Monture_Allemande or GerMountSetup.Monture_FerACheval
+      then
+        WriteBoolToReg('TelescopeZenithOuest', LTelescopeZenithOuest);
+      GerMountSetupSem.Enter;
+      GerMountSetup.TelescopeZenithOuest := LTelescopeZenithOuest;
+      GerMountSetupSem.Leave;
+      Remet2Pi(L_Alpha); // G_Alpha est alors compris dans [0;T_pi]
+      FactVitesse := SpeedIntMCMT.V_Guidage_AD;
+      // EcritLog(Format('FactVitesse1:%5.4f', [FactVitesse]));
+      // EcritLog(Format('fFactVitesse1:%5.4f', [fFactVitesse]));
+      // AH_Park     := AH(long, G_Alpha, GMT);
+      // GAlpha_Park := G_Alpha;
+      // GDelta_Park := G_Delta;
+      If Not IsAxisSlewing_Backlash(C_Alpha) then
+      begin
+        Logproc(procName, 'No Slewing...', NiveauLog);
+        astring := 'r' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) + AnsiChar(0);
+        receivestring := sendcommand(astring, 11, 0);
+        If (receivestring <> '') then
+          if (ord(receivestring[4]) <> 0) or (ord(receivestring[3]) <> 0) or
+            (ord(receivestring[2]) <> 0) or (ord(receivestring[1]) <> 0) then
+          begin
+            PECSection.Enter;
+            Try
+              Index_PecC := ord(receivestring[5]);
+              ExternalMCMT_PEC.PEC_Step := ord(receivestring[7]) + 256 *
+                ord(receivestring[6]);
+              // EcritLog(Format('PEC_Step:%d', [ExternalMCMT_PEC.PEC_Step]));
+              if not SpeedIntMCMT.Inv_Codeur_AD then
+                ExternalMCMT_PEC.PEC_Step := SpeedIntMCMT.MPasParTour_DEC -
+                  ExternalMCMT_PEC.PEC_Step;
+              fCodeurPEC := ExternalMCMT_PEC.PEC_Step;
+              // EcritLog(Format('fCodeurPEC:%d', [fCodeurPEC]));
+              // EcritLog(Format('fCodeurPEC_Old:%d', [fCodeurPEC_Old]));
+
+              PECSection.Enter;
+              Try
+                if (fCodeurPEC < fCodeurPEC_Old) then
+                  temp := fCodeurPEC + SpeedIntMCMT.MPasParTour_AD -
+                    fCodeurPEC_Old
+                else
+                  temp := fCodeurPEC - fCodeurPEC_Old;
+                temp := 3600 * (360 / Reduc_AD) *
+                  frac(temp / SpeedIntMCMT.MPasParTour_AD);
+                fCodeur_Arcsec := fCodeur_Arcsec + temp;
+                fCodeurPEC_Old := fCodeurPEC;
+              Finally
+                PECSection.Leave;
+              End;
+              // EcritLog(Format('SpeedIntMCMT.MPasParTour_AD:%d',
+              // [SpeedIntMCMT.MPasParTour_AD]));
+
+            Finally
+              PECSection.Leave;
+            End;
+            Readtemp := 2 * (ord(receivestring[9]) + 256 *
+              ord(receivestring[8]));
+            if not SpeedIntMCMT.Inv_Codeur_AD then
+              Readtemp := SpeedIntMCMT.MPasParTour_DEC - Readtemp;
+          end;
+        if Length(receivestring) >= 11 then
+        begin
+          CasePanel_info_pec := (ord(receivestring[10]) and 15);
+          CasePecState1 := ord(receivestring[10]);
+          CasePecState2 := ord(receivestring[11]);
+        end;
+        temp := AH(Lieu.Long, L_Alpha, SpeedIntMCMT.GMT) * 12 / Pi;
+        H__ := Int(temp);
+        M__ := Int((abs(temp) - abs(H__)) * 60);
+        S__ := 60 * frac((abs(temp) - abs(H__)) * 60);
+        if fTrackingDemande <> fTrackingRate then
+        begin
+          fTrackingRate := fTrackingDemande;
+          if fTrackingRate = 0 then
+          begin
+            if not(MCMT2021) then
+              V := 80000000 / FactVitesse
+            else
+              V := 150000000 / FactVitesse - 1;
+            MMSB := HH(round(abs(V)));
+            MSB := LH(round(abs(V)));
+            LSB := HL(round(abs(V)));
+            LLSB := LL(round(abs(V)));
+            SIGNE := 0;
+            if (V > 0) then
+              SIGNE := 1;
+            astring := 'R' + AnsiChar(MMSB) + AnsiChar(MSB) + AnsiChar(LSB) +
+              AnsiChar(LLSB) + AnsiChar(SIGNE);
+            sendcommand(astring, 0, 0);
+          end;
+        end;
+
+        if ((ExternalMCMT_PEC.Activated) or (fTrackingRate <> 0)) and
+          (IsAxisSlewing_Backlash(C_Alpha) = false) then
+        begin
+          if now - StampCorrection > 0.000009259 then
+          // pas de correction si la derniere moins de 0.8s
+          begin
+            case fTrackingRate of
+              1:
+                FactVitesse := FactVitesse * 0.976331; // Lunaire
+              2:
+                FactVitesse := FactVitesse * 0.997274; // Solaire
+              3:
+                FactVitesse := FactVitesse / getKingSpeedCorrection(AH_Park,
+                  L_Delta, Lieu.Lat);
+            end;
+            StampCorrection := now;
+            if ExternalMCMT_PEC.Activated then
+            begin
+              PECSection.Enter;
+              Try
+                position_PECD := fPeriodeFondamentale *
+                  frac(ExternalMCMT_PEC.PEC_Step /
+                  SpeedIntMCMT.MPasParTour_DEC);
+                // EcritLog(format('%d',[ExternalMCMT_PEC.PEC_Step]));
+                // derivation de 15.041*t + A0*cos(2Pi*n0/Fondamentale*(X + Phi0))+
+                // A1*cos(2Pi*n1/Fondamentale*(X + Phi1))+
+                // A2*cos(2Pi*n2/Fondamentale*(X + Phi2))+
+                // A3*cos(2Pi*n3/Fondamentale*(X + Phi3))
+                // soit donc:
+                // 15.041
+                // -A0*2Pi*n0/Fondamentale*sin(2Pi*n0/Fondamentale*(X + Phi0))*15.041
+                // -A1*2Pi*n1/Fondamentale*sin(2Pi*n1/Fondamentale*(X + Phi1))*15.041
+                // -A2*2Pi*n2/Fondamentale*sin(2Pi*n2/Fondamentale*(X + Phi2))*15.041
+                // -A3*2Pi*n3/Fondamentale*sin(2Pi*n3/Fondamentale*(X + Phi3))*15.041
+                // si DP=2Pi/Fondamentale
+                // soit donc:
+                // *15.041
+                // -15.041*DP*(A0*n0*sin(DP*n0(X + Phi0)+
+                // 15.041*A1*n1*sin(DP*n1(X + Phi1)+
+                // 15.041*A2*n2*sin(DP*n2(X + Phi2)+
+                // 15.041*A3*n3*sin(DP*n3(X + Phi2))
+                tempPEC := 0;
+                DP := T_2pi / fPeriodeFondamentale;
+                For i := 0 to MaxPECHarmos do
+                begin
+                  if ExternalMCMT_PEC.Amplitude[i] = 0 then
+                    continue;
+                  // U:=DP*(A0*n0*sin(DP*(X + Phi0)+
+                  // A1*n1*sin(DP*n1*(X + Phi1)+
+                  // A2*n2*sin(DP*n2*(X + Phi2)+
+                  // A3*n3*sin(DP*n3*(X + Phi3))   c'est une portion de la vitesse de base 15.041
+
+                  U := DP * ExternalMCMT_PEC.Amplitude[i] *
+                    ExternalMCMT_PEC.Ordre[i] *
+                    sin(DP * ExternalMCMT_PEC.Ordre[i] *
+                    (position_PECD + ExternalMCMT_PEC.Phase[i]));
+                  Vit[i] := U;
+                  tempPEC := tempPEC + U;
+                end;
+              Finally
+                PECSection.Leave;
+              End;
+              // EcritLog(format('%2.6f , %2.6f , %2.6f , %2.6f',[Vit[0],Vit[1],Vit[2],Vit[3]]));
+              // Sinus derivative is negative !
+              // 1 is derivatif of X
+              tempPEC := 1 - tempPEC;
+              FactVitesse := FactVitesse * tempPEC;
+              // EcritLog(Format('FactVitesse3:%5.4f', [FactVitesse]));
+              // EcritLog(Format('fFactVitesse3:%5.4f', [fFactVitesse]));
+              // EcritLog(format('Vitesse resultante:%2.6f',[SpeedIntMCMT.V_Guidage_AD/FactVitesse*15.04]));
+
+            end;
+
+            fFactVitesse := SpeedIntMCMT.V_Guidage_AD / FactVitesse;
+            // EcritLog(Format('FactVitesse4:%5.4f', [FactVitesse]));
+            // EcritLog(Format('fFactVitesse4:%5.4f', [fFactVitesse]));
+            // EcritLog(Format('SpeedIntMCMT.V_Guidage_AD:%',
+            // [SpeedIntMCMT.V_Guidage_AD]));
+            if not(MCMT2021) then
+              FactVitesse := 80000000 / FactVitesse
+            else
+              FactVitesse := 150000000 / FactVitesse - 1;
+            MMSB := HH(round(abs(FactVitesse)));
+            MSB := LH(round(abs(FactVitesse)));
+            LSB := HL(round(abs(FactVitesse)));
+            LLSB := LL(round(abs(FactVitesse)));
+            SIGNE := 0;
+            if (FactVitesse > 0) then
+              SIGNE := 1;
+            astring := 'R' + AnsiChar(MMSB) + AnsiChar(MSB) + AnsiChar(LSB) +
+              AnsiChar(LLSB) + AnsiChar(SIGNE);
+            sendcommand(astring, 0, 0);
+          end; // KING_Activated ExternalMCMT_PEC.Activated
+        end
+        else
+          fFactVitesse := 1;
+      end; // RA moves
+      SectionSTSTel.Enter;
+      STSTel.Delta := L_Delta;
+      STSTel.Alpha := L_Alpha;
+      STSTel.AlphaRaw := L_AlphaRaw;
+      STSTel.DeltaRaw := L_DeltaRaw;
+      STSTel.AlphaPointage := L_Alpha;
+      STSTel.DeltaPointage := L_Delta;
+      STSTel.AlphaRawPrevious := L_AlphaRaw; // Previous data
+      STSTel.DeltaRawPrevious := L_DeltaRaw;
+      SectionSTSTel.Leave;
+      Result := True; // Ok fine
+    Finally
+    End;
+  Except
+    On E: Exception do
+    begin
+      Raise Exception.Create('Erreur ' + Version +
+        ', lecture périodique des codeurs -> ' + E.Message);
+    end;
+  End;
+end;
+
+/// //////////////////////////////////////////////////////////////////////
+procedure TMount.Set_Connected(Value: boolean);
 begin
   FLock.Enter;
   try
@@ -2700,14 +2622,14 @@ end;
 
 procedure TMount.Set_DeclinationRate(Value: Double);
 Var
-  V_rad_par_s: double;
-  astring: shortstring;
+  V_rad_par_s: Double;
+  astring: ShortString;
 Const
   procName = 'Set_DeclinationRate';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
   fDeclinationRate := Value;
-  LogEnterProc(procName + FloatToStr(Value),NiveauLog);
+  LogEnterProc(procName + FloatToStr(Value), NiveauLog);
   if fDeclinationRate = 0 then
   begin
     astring := 'R' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) + AnsiChar(0);
@@ -2719,9 +2641,8 @@ begin
     V_rad_par_s := DegToRad(Value / 3600);
     SetFreeSpeed(V_rad_par_s, C_Delta);
   end;
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
-
 
 function TMount.SetFreeSpeed(Speed_rad: Double; device: integer): boolean;
 var
@@ -2767,7 +2688,7 @@ begin
   Result := True;
 end;
 
-procedure TMount.SetTracking(Value: boolean);
+procedure TMount.Set_Tracking(Value: boolean);
 Const
   procName = 'Set_Tracking';
   NiveauLog = 0;
@@ -2785,20 +2706,20 @@ begin
       // Commande No Park
       sendcommand(astring, 0, 0);
     end
-  else
-  begin
-    astring := 'P' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) + AnsiChar(0);
-    // Commande Park pour AD
-    sendcommand(astring, 0, 0);
-    astring := 'R' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) + AnsiChar(0);
-    // Commande vitesse = 0 en DEC;
-    sendcommand(astring, 0, 1);
+    else
+    begin
+      astring := 'P' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) + AnsiChar(0);
+      // Commande Park pour AD
+      sendcommand(astring, 0, 0);
+      astring := 'R' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) + AnsiChar(0);
+      // Commande vitesse = 0 en DEC;
+      sendcommand(astring, 0, 1);
+    end;
+    fTracking := Value;
+  finally
+    FLock.Leave;
   end;
-  FTracking := Value;
-finally
-  FLock.Leave;
-end;
-LogEndProc(procName, NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 procedure TMount.SetupDialog;
@@ -4873,106 +4794,212 @@ begin
   LogEndProc(procName, NiveauLog);
 end;
 
-// temps sideral local en heures (formule approchee)
-function TMount.Get_SiderealTime: Double;
-Const
-  procName = 'Get_SiderealTime';
-  NiveauLog = 0;
+function TMount.TelescopeOuest: boolean;
 begin
-  LogEnterProc(procName, NiveauLog);
-  Result := CalculeTSL(now + SpeedIntMCMT.GMT / 24, Lieu.Long) * 12 / Pi;
-  WriteToTrace('SiderealTime-->' + FloatToStr(Result));
-  LogEndProc(procName, NiveauLog);
+  GerMountSetupSem.Enter;
+  Result := GerMountSetup.TelescopeZenithOuest;
+  GerMountSetupSem.Leave;
 end;
 
-function TMount.Get_PECCodeur: integer;
+/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+Procedure TTimerPulse.TimerEvent(Sender: TObject); // Arrive apres X ms
 begin
-  Result := fCodeurPEC;
+  Self.Enabled := false;
+  if not(PulseGuideFirmware) then
+    // **    STOPTelescope(StopOrderAlpha, StopOrderDecli);
+    if StopOrderAlpha then
+    begin
+      LEDE.Grey;
+      LEDO.Grey;
+    end;
+  if StopOrderDecli then
+  begin
+    LEDN.Grey;
+    LEDS.Grey;
+  end;
+  IsPulse := false;
 end;
 
-function TMount.Get_RawPositionAlpha_arcsecCodeurs: Double;
+/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+Procedure TTimerBacklash.TimerEvent(Sender: TObject);
 var
-  temp: Double;
-Const
-  procName = 'Get_RawPositionAlpha_arcsecCodeurs';
-  NiveauLog = 0;
+  MoveStepsAlpha, MoveStepsDelta: integer;
 begin
-  LogEnterProc(procName, NiveauLog);
-  PECSection.Enter;
   Try
-    if (fCodeurPEC < fCodeurPEC_Old) then
-      temp := fCodeurPEC + SpeedIntMCMT.MPasParTour_AD - fCodeurPEC_Old
+
+    if Flag <> 0 then
+    begin
+      dec(Flag);
+      if Flag = 0 then
+      begin
+        MoveStepsAlpha := 0;
+        MoveStepsDelta := 0;
+
+        if Alpha then
+          MoveStepsAlpha := BackLash.StepAD;
+        if Delta then
+          if BackLash.North then
+            MoveStepsDelta := -BackLash.StepDEC
+          else
+            MoveStepsDelta := BackLash.StepDEC;
+
+        // **       TelescopeMove(MoveStepsAlpha, MoveStepsDelta);
+
+        Enabled := false;
+      end;
+    end
     else
-      temp := fCodeurPEC - fCodeurPEC_Old;
-    Logproc('RawPositionAlpha_arcsecCodeurs fcodeur', IntToStr(fCodeurPEC),
-      NiveauLog);
-    temp := 3600 * (360 / SpeedIntMCMT.Reduc_AD) *
-      frac(temp / SpeedIntMCMT.MPasParTour_AD);
-    Logproc('RawPositionAlpha_arcsecCodeurs temp', FloatToStr(temp), NiveauLog);
-    fCodeur_Arcsec := fCodeur_Arcsec + temp;
-    Result := fCodeur_Arcsec;
-    Logproc('RawPositionAlpha_arcsecCodeurs result', FloatToStr(Result),
-      NiveauLog);
-    fCodeurPEC_Old := fCodeurPEC;
+    begin
+
+      if ((Mount.IsMCMTSlewing(C_Alpha) = false) and (Mount.IsMCMTSlewing(C_Delta) = false))
+      then
+      begin
+        Flag := BackLash.Pause div 1000;
+
+        if Flag = 0 then
+        begin
+          MoveStepsAlpha := 0;
+          MoveStepsDelta := 0;
+          if Alpha then
+            MoveStepsAlpha := BackLash.StepAD;
+          if Delta then
+            if BackLash.North then
+              MoveStepsDelta := -BackLash.StepDEC
+            else
+              MoveStepsDelta := BackLash.StepDEC;
+
+          // **          TelescopeMove(MoveStepsAlpha, MoveStepsDelta);
+          Enabled := false;
+        end;
+      end;
+    end;
   Finally
-    PECSection.Leave;
   End;
-  LogEndProc(procName, NiveauLog);
 end;
 
-function TMount.Get_RawPositionAlphaInit_arcsecCodeurs: Double;
+/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+Procedure TTimerPark.TimerEvent(Sender: TObject);
+var
+  Alpha_Temp, Delta_Temp, Accuracy: Double;
+
+const
+  procName = 'TTimerPark.TimerEvent';
+
+  (* Main thread *)
+
 begin
-  PECSection.Enter;
+  // Une fois ce timer demarré pour le park, il n'est jamais stoppé ! (!)
+  if ((Mount.IsAxisSlewing_Backlash(C_Alpha) = false) and
+    (Mount.IsAxisSlewing_Backlash(C_Delta) = false)) then
+  begin
+    case Flag of
+      1:
+        begin
+          Alpha_Temp := CalculeTSL(now + SpeedIntMCMT.GMT / 24, Lieu.Long) -
+            AngleHour;
+          Delta_Temp := Delta;
+          if BackLash.Saved_Park then
+          begin
+            Alpha_Temp := Alpha_Temp + 0.002;
+            // To avoid backlash correction in the last seeker
+            if BackLash.North then
+            begin
+              Delta_Temp := Delta_Temp + 0.002;
+              // To avoid backlash correction in the last seeker
+              if Delta_Temp > Pi_d_2 then
+                Delta_Temp := Pi_d_2;
+            end
+            else
+            begin
+              Delta_Temp := Delta_Temp - 0.002;
+              // To avoid backlash correction in the last seeker
+              if Delta_Temp < -Pi_d_2 then
+                Delta_Temp := -Pi_d_2;
+            end;
+          end;
+          Remet2Pi(Alpha_Temp);
+          // **          InitTelescopeSeeker(Alpha_Temp, Delta_Temp, Lieu.Lat, Lieu.Long,
+          // **            Accuracy);
+          Flag := 0;
+        end;
+      0:
+        begin
+          Alpha_Temp := CalculeTSL(now + SpeedIntMCMT.GMT / 24, Lieu.Long) -
+            AngleHour;
+          Remet2Pi(Alpha_Temp);
+          Delta_Temp := Delta;
+          Enabled := false;
+          // **          InitTelescopeSeeker(Alpha_Temp, Delta_Temp, Lieu.Lat, Lieu.Long,
+          // **            Accuracy);
+          while ((Mount.IsAxisSlewing_Backlash(C_Alpha) = True) or
+            (Mount.IsAxisSlewing_Backlash(C_Delta) = True)) do
+            WaitMainthread(procName);
+          // **          STOP_ALL_Telescope;
+          is_Parking := false;
+          Park := True;
+          BackLash.Activated := BackLash.Saved_Park;
+        end;
+    end;
+  end;
+end;
+
+/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+Procedure TTimerRetardateur.TimerEvent(Sender: TObject);
+begin
   Try
-    fCodeurPEC_Old := fCodeurPEC;
-    fCodeur_Arcsec := 3600 * (360 / SpeedIntMCMT.Reduc_AD) *
-      frac(fCodeurPEC / SpeedIntMCMT.MPasParTour_AD);
-    Result := 0;
+    Mount.CalculePositionMonture;
+    (* Renvoie les valeurs actualisées de
+      /  — GerMountSetup.LongitudeHorairePointage
+      /  — GerMountSetup.AnglePolairePointage (pour les montures allemandes
+      /                                        et fer-à-cheval)
+      /  — GerMountSetup.AngleHorairePointage (pour les montures à fourche)
+    *)
+
+    if DabordAlpha
+    { Le mouvement Alpha est déjà déclanché, le mouvement Delta est retardé }
+      and ((GerMountSetup.Monture_Allemande
+      { test d'attente du déclanchement Delta pour une monture allemande }
+      and (DeltaCroissant xor (GerMountSetup.LongitudeHorairePointage <
+      Declanchement)) and (GerMountSetup.LongitudeHorairePointage < Pi_d_2 +
+      GerMountSetup.Angle_horaire_critique_Ouest) and
+      (GerMountSetup.LongitudeHorairePointage > -Pi_d_2 +
+      GerMountSetup.Angle_horaire_critique_Est))
+
+      or { test d'attente du déclanchement Delta pour une monture à fourche }
+      (not(GerMountSetup.Monture_Allemande) and
+      not(GerMountSetup.Monture_FerACheval) and
+      (AlphaCroissant xor (GerMountSetup.AngleHorairePointage < Declanchement)))
+
+      or { test d'attente du déclanchement Delta pour une monture fer-à-cheval }
+      (GerMountSetup.Monture_FerACheval and
+      (AlphaCroissant xor (GerMountSetup.LongitudeHorairePointage <
+      Declanchement))))
+
+    then { Déclanchement du mouvement Delta et arrêt du timer }
+    begin
+      // **      TelescopeMoveAxe(MoveSteps, C_Delta);
+      Enabled := false
+    end;
+
+    if DabordDelta
+    { Le mouvement Delta est déjà déclanché, le mouvement Alpha est retardé
+      Cela ne peut se produire que dans une procédure de retournement
+      sur ordre d'une monture allemande }
+      and (DeltaCroissant xor (GerMountSetup.AnglePolairePointage <
+      Declanchement))
+
+    then { Déclanchement du mouvement Alpha et arrêt du timer }
+    begin
+      // **      TelescopeMoveAxe(MoveSteps, C_Alpha);
+      Enabled := false
+    end;
+
   Finally
-    PECSection.Leave;
   End;
 end;
 
-function TMount.Get_RawPositionDelta_arcsecCodeurs: Double;
-begin
-  Result := 0;
-end;
-
-function TMount.Get_RawPositionDeltaInit_arcsecCodeurs: Double;
-begin
-  Result := 0;
-end;
-
-function TMount.Get_DestinationSideOfPier(RightAscension, Declination: Double)
-  : PierSide;
-Var
-  AngleHoraire, Ra_Dest: Double;
-begin
-  Ra_Dest := RightAscension / 12 * Pi;
-  Result := pierUnknown;
-  AngleHoraire := AH(Lieu.Long, Ra_Dest, SpeedIntMCMT.GMT);
-
-  If GerMountSetup.Monture_Allemande then
-  begin
-    If (AngleHoraire < +GerMountSetup.Angle_Horaire_Retournement) or
-      (AngleHoraire >= Pi + GerMountSetup.Angle_Horaire_Retournement) then
-      Result := PierWest // Mount_TUBE_WEST_Orientation
-    else
-      Result := PierEast; // Mount_TUBE_EST_Orientation
-  end;
-
-  If GerMountSetup.Monture_FerACheval then
-  begin
-    If (AngleHoraire < +GerMountSetup.Angle_Horaire_Retournement) or
-      (AngleHoraire >= -Pi + GerMountSetup.Angle_Horaire_Retournement)
-
-    then
-      Result := PierWest // Mount_TUBE_WEST_Orientation
-    else
-      Result := PierEast; // Mount_TUBE_EST_Orientation
-  end;
-end;
-
+// temps sideral local en heures (formule approchee)
 initialization
 
 Mount := TMount.Create;

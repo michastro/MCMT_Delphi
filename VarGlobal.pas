@@ -256,7 +256,7 @@ var
   NiveauGlobalLog:byte;
   LogEnabled:boolean;
   SimulatorEnabled:boolean;
-  fConnected, fParked, fTracking, fTargetDecOK, fTargetRaOK: boolean;
+  fConnected, fParked, fTargetDecOK, fTargetRaOK: boolean;
   fDeclination, fRightAscension, fTargetDeclination, fTargetRightAscension,
     fParkAH, fParkDelta, fDeclinationRate, fRightAscensionRate: Double;
   fApertureArea, fApertureDiameter: Double;

@@ -181,7 +181,7 @@ function TTrackingRates.Get_Item(Index: Integer): Integer;
 begin
   if (Index > 4) or (Index<1) then
     raise EOleSysError.Create('Index hors limites', HRESULT($80040401), 0);
-  Result := Index-1;   // driveSidereal
+  Result := Index-1;   // driveSidereal,driveLunar,driveSolar,driveKinb
 end;
 
 function TTrackingRates.Get_Count: Integer;
