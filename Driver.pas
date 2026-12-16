@@ -113,24 +113,24 @@ type
     function DestinationSideOfPier(RightAscension: Double; Declination: Double)
       : Integer; safecall;
     procedure MoveAxis(Axis: Integer; Rate: Double); safecall;
-    procedure PulseGuide(Direction: Integer; Duration: Integer); safecall;
+    procedure PulseGuide(Direction: integer; Duration: Integer); safecall;
     procedure AbortSlew; safecall;
     procedure FindHome; safecall;
     procedure Park; safecall;
     procedure Unpark; safecall;
     procedure SetPark; safecall;
-    procedure SlewToTarget; safecall;
-    procedure SlewToTargetAsync; safecall;
-    procedure SyncToTarget; safecall;
+    procedure SlewToAltAz(Azimuth: Double; Altitude: Double); safecall;
+    procedure SlewToAltAzAsync(Azimuth: Double; Altitude: Double); safecall;
     procedure SlewToCoordinates(RightAscension: Double;
       Declination: Double); safecall;
     procedure SlewToCoordinatesAsync(RightAscension: Double;
       Declination: Double); safecall;
+    procedure SlewToTarget; safecall;
+    procedure SlewToTargetAsync; safecall;
+    procedure SyncToAltAz(Azimuth: Double; Altitude: Double); safecall;
     procedure SyncToCoordinates(RightAscension: Double;
       Declination: Double); safecall;
-    procedure SlewToAltAz(Azimuth: Double; Altitude: Double); safecall;
-    procedure SlewToAltAzAsync(Azimuth: Double; Altitude: Double); safecall;
-    procedure SyncToAltAz(Azimuth: Double; Altitude: Double); safecall;
+    procedure SyncToTarget; safecall;
   public
     destructor Destroy; override;
   end;
@@ -963,14 +963,40 @@ begin
 end;
 
 procedure TTelescope.Park;
+Const
+  procName = 'Park';
+  NiveauLog=0;
 begin
-  NotImpl('Park');
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  Mount.Park;
+  LogEndProc(procName,NiveauLog);
 end;
 
-procedure TTelescope.PulseGuide(Direction: Integer; Duration: Integer);
+procedure TTelescope.PulseGuide(Direction: integer; Duration: Integer);
+Const
+  procName = 'PulseGuide';
+  NiveauLog=0;
 begin
-  NotImpl('PulseGuide');
+  LogEnterProc(procName,NiveauLog);
+  if fParked then
+    raise EoleSysError.Create('Telescope is parked', $80040401, 0)
+  else
+  begin
+    case Direction of
+      guideNorth:
+        Mount.PulseGuide(0, 0, 0, Duration);
+      guideSouth:
+        Mount.PulseGuide(0, 1, 0, Duration);
+      guideEast:
+        Mount.PulseGuide(0, 0, Duration, 0);
+      guideWest:
+        Mount.PulseGuide(1, 0, Duration, 0);
+    end;
+  end;
+  LogEndProc(procName,NiveauLog);
 end;
+
 
 procedure TTelescope.Set_Connected(Value: WordBool);
 begin
@@ -1065,51 +1091,77 @@ begin
 end;
 
 procedure TTelescope.SetPark;
+Const
+  procName = 'SetPark';
+  NiveauLog=0;
 begin
-  NotImpl('SetPark');
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  Mount.SetPark;
+  LogEndProc(procName,NiveauLog);
 end;
+
 
 procedure TTelescope.SetupDialog;
 begin
   Mount.SetupDialog;
 end;
 
-procedure TTelescope.SlewToAltAz(Azimuth: Double; Altitude: Double);
+procedure TTelescope.SlewToAltAz(Azimuth: Double; Altitude: Double); safecall;
 begin
   NotImpl('SlewToAltAz');
 end;
 
-procedure TTelescope.SlewToAltAzAsync(Azimuth: Double; Altitude: Double);
+procedure TTelescope.SlewToAltAzAsync(Azimuth: Double; Altitude: Double); safecall;
 begin
   NotImpl('SlewToAltAzAsync');
 end;
 
-procedure TTelescope.SlewToCoordinates(RightAscension: Double;
-  Declination: Double);
+procedure TTelescope.SlewToCoordinates(RightAscension, Declination: double);
+Const
+  procName = 'SlewToCoordinates';
+  NiveauLog=0;
 begin
-  NotImpl('SlewToCoordinates');
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  Mount.SlewToCoordinates(RightAscension, Declination);
+  LogEndProc(procName,NiveauLog);
 end;
 
-procedure TTelescope.SlewToCoordinatesAsync(RightAscension: Double;
-  Declination: Double);
+procedure TTelescope.SlewToCoordinatesAsync(RightAscension,
+  Declination: double);
+Const
+  procName = 'SlewToCoordinatesAsync';
+  NiveauLog=0;
+var
+  Alpha, Delta: double;
 begin
-  NotImpl('SlewToCoordinatesAsync');
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  Mount.SlewToCoordinatesAsync(RightAscension, Declination);
+  LogEndProc(procName,NiveauLog);
 end;
 
 procedure TTelescope.SlewToTarget;
+Const
+  procName = 'SlewToTarget';
+  NiveauLog=0;
 begin
-  NotImpl('SlewToTarget');
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  Mount.SlewToTarget;
+  LogEndProc(procName,NiveauLog);
 end;
 
 procedure TTelescope.SlewToTargetAsync;
+Const
+  procName = 'SlewToTargetAsync';
+  NiveauLog=0;
 begin
-  NotImpl('SlewToTargetAsync');
-end;
-
-procedure TTelescope.SyncToCoordinates(RightAscension: Double;
-  Declination: Double);
-begin
-  NotImpl('SyncToCoordinates');
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  Mount.SlewToTargetAsync;
+  LogEndProc(procName,NiveauLog);
 end;
 
 procedure TTelescope.SyncToAltAz(Azimuth: Double; Altitude: Double);
@@ -1117,14 +1169,38 @@ begin
   NotImpl('SyncToAltAz');
 end;
 
-procedure TTelescope.SyncToTarget;
+procedure TTelescope.SyncToCoordinates(RightAscension: Double;
+  Declination: Double);
+Const
+  procName = 'SyncToCoordinates';
+  NiveauLog=0;
 begin
-  NotImpl('SyncToTarget');
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  Mount.SyncToCoordinates(RightAscension, Declination);
+  LogEndProc(procName,NiveauLog);
+end;
+
+procedure TTelescope.SyncToTarget;
+Const
+  procName = 'SyncToTarget';
+  NiveauLog=0;
+begin
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  Mount.SyncToTarget;
+  LogEndProc(procName,NiveauLog);
 end;
 
 procedure TTelescope.Unpark;
+Const
+  procName = 'Unpark';
+  NiveauLog=0;
 begin
-  NotImpl('Unpark');
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  Mount.Unpark;
+  LogEndProc(procName,NiveauLog);
 end;
 
 procedure TTelescope.Dispose;

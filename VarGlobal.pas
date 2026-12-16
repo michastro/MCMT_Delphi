@@ -76,12 +76,6 @@ type
    Value            : Double ;
   end;
 
-  TSpeed                         = (SMax, SMedium, SSideral, SNone);
-
-  Tspeeds=record
-    SpeedAlpha: TSpeed; // Pour connaître la vitesse imposée en Alpha suivant l'objet TSpeed
-    SpeedDelta: TSpeed; // Pour connaître la vitesse imposée en Delta suivant l'objet TSpeed
-  end;
 
   TStateTelescope=record
       Delta,
@@ -214,7 +208,7 @@ var
   SpeedsSection,
   SectionSTSTel,
   PECSection        : TcriticalSection  ;
-  Speeds            : Tspeeds           ;
+
 
   STSTel            : TStateTelescope   ;
   Hcom              : Thandle           ;
