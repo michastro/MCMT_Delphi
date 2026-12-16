@@ -187,9 +187,9 @@ begin
   L.Add('Declination', Mount.Declination);
   L.Add('SiderealTime', Mount.SiderealTime);
   L.Add('Tracking', Mount.Tracking);
-  L.Add('Slewing', False);
-  L.Add('AtHome', False);
-  L.Add('AtPark', False);
+  L.Add('Slewing', Mount.Slewing);
+  L.Add('AtHome', false);
+  L.Add('AtPark', Mount.AtPark);
   L.Add('UTCDate', Get_UTCDate);
   L.Add('TimeStamp', Now);
 end;
@@ -217,14 +217,73 @@ begin
 end;
 
 function TTelescope.AxisRates(Axis: Integer): IDispatch;
+Const
+  procName = 'AxisRates';
+  NiveauLog = 0;
+var
+  R: TArray<TRateRange>;
 begin
-  Result := TAxisRates.Create as IDispatch;
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  SetLength(R, 0);
+  case Axis of
+    0:
+      begin
+        if FreeSpeed then
+        begin
+          SetLength(R, 1);
+          R[0].Minimum := 0; // une seule plage continue
+          R[0].Maximum := Pas2Deg(VitesseMaxFreeSpeed, SpeedIntMCMT.Resol_AD);
+        end
+        else
+        begin
+          SetLength(R, 3); // trois vitesses fixes : plage reduite a un point
+          R[0].Minimum := Pas2Deg(SpeedIntMCMT.V_Corr_P_AD,SpeedIntMCMT.Resol_AD);
+          R[1].Minimum := Pas2Deg(SpeedIntMCMT.V_Point_L_AD,SpeedIntMCMT.Resol_AD);
+          R[2].Minimum := Pas2Deg(SpeedIntMCMT.V_Point_R_AD,SpeedIntMCMT.Resol_AD);
+          R[0].Maximum := R[0].Minimum;
+          R[1].Maximum := R[1].Minimum;
+          R[2].Maximum := R[2].Minimum;
+       end;
+      end;
+    1:
+      begin
+        if FreeSpeed then
+        begin
+          SetLength(R, 1);
+          R[0].Minimum := 0; // une seule plage continue
+          R[0].Maximum := Pas2Deg(VitesseMaxFreeSpeed, SpeedIntMCMT.Resol_DEC);
+        end
+        else
+        begin
+          SetLength(R, 3); // trois vitesses fixes : plage reduite a un point
+          R[0].Minimum := Pas2Deg(SpeedIntMCMT.V_Corr_P_DEC,SpeedIntMCMT.Resol_DEC);
+          R[1].Minimum := Pas2Deg(SpeedIntMCMT.V_Point_L_DEC,SpeedIntMCMT.Resol_DEC);
+          R[2].Minimum := Pas2Deg(SpeedIntMCMT.V_Point_R_DEC,SpeedIntMCMT.Resol_DEC);
+          R[0].Maximum := R[0].Minimum;
+          R[1].Maximum := R[1].Minimum;
+          R[2].Maximum := R[2].Minimum;
+       end;
+      end;
+  end;
+  Result := TAxisRates.Create(R) as IDispatch;
+  LogEndProc(procName, NiveauLog);
 end;
 
 function TTelescope.CanMoveAxis(Axis: Integer): WordBool;
+Const
+  procName = 'CanMoveAxis';
+  NiveauLog=0;
 begin
   CheckConnected;
-  Result := False;
+    LogEnterProc(procName,NiveauLog);
+  if Axis = axisPrimary then
+    result := true;
+  if Axis = axisSecondary then
+    result := true;
+  if Axis = axisTertiary then
+    result := False;
+  LogEndProc(procName,NiveauLog);
 end;
 
 procedure TTelescope.Connect;
@@ -798,12 +857,12 @@ end;
 function TTelescope.Get_TrackingRate: Integer;
 Const
   procName = 'Get_TrackingRate';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
   CheckConnected;
-  LogEnterProc(procName,NiveauLog);
-  result := fTrackingRate;
-  LogEndProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
+  Result := fTrackingRate;
+  LogEndProc(procName, NiveauLog);
 end;
 
 function TTelescope.Get_TrackingRates: IDispatch;
@@ -818,8 +877,16 @@ begin
 end;
 
 procedure TTelescope.AbortSlew;
+Const
+  procName = 'AbortSlew';
+  NiveauLog = 0;
 begin
-  NotImpl('AbortSlew');
+  CheckConnected;
+  LogEnterProc(procName, NiveauLog);
+  if fParked then
+    AscomError('Telescope is parked', E_DRIVER);
+  Mount.AbortSlew;
+  LogEndProc(procName, NiveauLog);
 end;
 
 procedure TTelescope.CommandBlind(const Command: WideString; Raw: WordBool);
@@ -845,8 +912,54 @@ begin
 end;
 
 procedure TTelescope.MoveAxis(Axis: Integer; Rate: Double);
+Const
+  procName = 'MoveAxis';
+  NiveauLog=0;
+var
+  VMini, Vmaxi, VAbs: double;
+  OK1, OK2, OK3: boolean;
 begin
-  NotImpl('MoveAxis');
+  CheckConnected;
+  LogEnterProc(procName,NiveauLog);
+  LogProc(procName, format('Axe=%d Rate=%6.4f', [Axis, Rate]),NiveauLog);
+  Mount.WriteToTrace(format('MoveAxis Axe=%d Rate=%6.4f', [Axis, Rate]));
+  if (Axis = axisTertiary) then
+    raise EoleSysError.Create('not implemented', $80040401, 0);
+  if fParked then
+    raise EoleSysError.Create('Telescope is parked', $80040401, 0);
+  VAbs := Abs(Rate);
+  if (FreeSpeed) then
+  begin
+    VMini := 0;
+    Vmaxi := VitesseMax[Axis, 3];
+    if VAbs > Vmaxi then
+      raise EoleSysError.Create('InvalidValueException', $80040401, 0);
+  end
+  else
+  begin
+    if VAbs <> 0 then
+    begin
+      OK1 := False;
+      OK2 := False;
+      OK3 := False;
+      VMini := VitesseMin[Axis, 0];
+      Vmaxi := VitesseMax[Axis, 0];
+      if (VAbs > VMini * 0.995) and (VAbs < Vmaxi * 1.005) then
+        OK1 := true;
+      VMini := VitesseMin[Axis, 1];
+      Vmaxi := VitesseMax[Axis, 1];
+      if (VAbs > VMini * 0.995) and (VAbs < Vmaxi * 1.005) then
+        OK2 := true;
+      VMini := VitesseMin[Axis, 2];
+      Vmaxi := VitesseMax[Axis, 2];
+      if (VAbs > VMini * 0.995) and (VAbs < Vmaxi * 1.005) then
+        OK3 := true;
+      if not(OK1 or OK2 or OK3) then
+        raise EoleSysError.Create('InvalidValueException', $80040401, 0);
+    end;
+  end;
+  Mount.MoveAxis(Axis, Rate);
+  LogEndProc(procName,NiveauLog);
 end;
 
 procedure TTelescope.Park;
@@ -905,17 +1018,17 @@ end;
 
 procedure TTelescope.Set_SiteElevation(Value: Double);
 begin
-  Lieu.Alt:=Value;
+  Lieu.Alt := Value;
 end;
 
 procedure TTelescope.Set_SiteLatitude(Value: Double);
 begin
-  Lieu.Lat:=DegRad(Value);
+  Lieu.Lat := DegRad(Value);
 end;
 
 procedure TTelescope.Set_SiteLongitude(Value: Double);
 begin
-  Lieu.Long:=DegRad(-Value);
+  Lieu.Long := DegRad(-Value);
 end;
 
 procedure TTelescope.Set_SlewSettleTime(Value: Smallint);

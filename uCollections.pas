@@ -6,7 +6,7 @@ interface
 
 uses
   Winapi.Windows, Winapi.ActiveX, System.Classes, System.Variants,
-  System.Win.ComObj, System.Win.ComServ, MCMTTelescope_TLB;
+  System.Win.ComObj, System.Win.ComServ, MCMTTelescope_TLB,sysutils;
 
 type
   TStateValue = class(TAutoIntfObject, IStateValue)
@@ -43,15 +43,20 @@ type
     constructor Create;
   end;
 
-  // aucun axe pilotable pour le moment : collection vide
+  TRateRange = record
+    Minimum, Maximum: Double; // degres/seconde, valeurs positives
+  end;
+
   TAxisRates = class(TAutoIntfObject, IAxisRates)
+  private
+    FRanges: TArray<TRateRange>;
   protected
     function Get_Item(Index: Integer): IDispatch; safecall;
     function Get_Count: Integer; safecall;
     function Get__NewEnum: IUnknown; safecall;
     procedure Dispose; safecall;
   public
-    constructor Create;
+    constructor Create(const ARanges: TArray<TRateRange>);
   end;
 
 implementation
@@ -112,6 +117,74 @@ function TVariantEnum.Clone(out Enum: IEnumVARIANT): HResult;
 begin
   Enum := TVariantEnum.Create(FValues, FPos);
   Result := S_OK;
+end;
+
+{TRate}
+type
+  // objet "Rate" ASCOM : proprietes Minimum et Maximum (liaison tardive)
+  TRate = class(TInterfacedObject, IDispatch)
+  private
+    FMin, FMax: Double;
+  public
+    constructor Create(AMin, AMax: Double);
+    function GetTypeInfoCount(out Count: Integer): HResult; stdcall;
+    function GetTypeInfo(Index, LocaleID: Integer; out TypeInfo): HResult; stdcall;
+    function GetIDsOfNames(const IID: TGUID; Names: Pointer;
+      NameCount, LocaleID: Integer; DispIDs: Pointer): HResult; stdcall;
+    function Invoke(DispID: Integer; const IID: TGUID; LocaleID: Integer;
+      Flags: Word; var Params; VarResult, ExcepInfo, ArgErr: Pointer)
+      : HResult; stdcall;
+  end;
+
+constructor TRate.Create(AMin, AMax: Double);
+begin
+  inherited Create;
+  FMin := AMin;
+  FMax := AMax;
+end;
+
+function TRate.GetTypeInfoCount(out Count: Integer): HResult;
+begin
+  Count := 0;
+  Result := S_OK;
+end;
+
+function TRate.GetTypeInfo(Index, LocaleID: Integer; out TypeInfo): HResult;
+begin
+  Result := E_NOTIMPL;
+end;
+
+function TRate.GetIDsOfNames(const IID: TGUID; Names: Pointer;
+  NameCount, LocaleID: Integer; DispIDs: Pointer): HResult;
+var
+  Nom: string;
+  Ids: PIntegerArray;
+begin
+  Ids := DispIDs;
+  Ids^[0] := DISPID_UNKNOWN;
+  Nom := PWideChar(PPointerList(Names)^[0]);
+  Result := S_OK;
+  if SameText(Nom, 'Minimum') then
+    Ids^[0] := 1
+  else if SameText(Nom, 'Maximum') then
+    Ids^[0] := 2
+  else if SameText(Nom, 'Dispose') then
+    Ids^[0] := 3
+  else
+    Result := DISP_E_UNKNOWNNAME;
+end;
+
+function TRate.Invoke(DispID: Integer; const IID: TGUID; LocaleID: Integer;
+  Flags: Word; var Params; VarResult, ExcepInfo, ArgErr: Pointer): HResult;
+begin
+  Result := S_OK;
+  case DispID of
+    1: if VarResult <> nil then PVariant(VarResult)^ := FMin;
+    2: if VarResult <> nil then PVariant(VarResult)^ := FMax;
+    3: ; // Dispose : rien a faire
+  else
+    Result := DISP_E_MEMBERNOTFOUND;
+  end;
 end;
 
 { TStateValue }
@@ -204,28 +277,37 @@ end;
 
 { TAxisRates }
 
-constructor TAxisRates.Create;
+constructor TAxisRates.Create(const ARanges: TArray<TRateRange>);
 begin
   inherited Create(ComServer.TypeLib, IAxisRates);
+  FRanges := ARanges;
 end;
 
-function TAxisRates.Get_Item(Index: Integer): IDispatch;
+function TAxisRates.Get_Item(Index: Integer): IDispatch; // index a partir de 1
 begin
-  raise EOleSysError.Create('Index hors limites', HRESULT($80040401), 0);
+  if (Index < 1) or (Index > Length(FRanges)) then
+    raise EOleSysError.Create('Index hors limites', HRESULT($80040401), 0);
+  Result := TRate.Create(FRanges[Index - 1].Minimum,
+    FRanges[Index - 1].Maximum) as IDispatch;
 end;
 
 function TAxisRates.Get_Count: Integer;
 begin
-  Result := 0;
+  Result := Length(FRanges);
 end;
 
 function TAxisRates.Get__NewEnum: IUnknown;
+var
+  V: TArray<OleVariant>;
+  I: Integer;
 begin
-  Result := TVariantEnum.Create(nil, 0) as IEnumVARIANT;
+  SetLength(V, Length(FRanges));
+  for I := 0 to High(FRanges) do
+    V[I] := TRate.Create(FRanges[I].Minimum, FRanges[I].Maximum) as IDispatch;
+  Result := TVariantEnum.Create(V, 0) as IEnumVARIANT;
 end;
 
 procedure TAxisRates.Dispose;
 begin
 end;
-
 end.

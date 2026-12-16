@@ -156,6 +156,14 @@
             <Form>Form_scan_mcmt</Form>
             <FormType>dfm</FormType>
         </DCCReference>
+        <DCCReference Include="FeuRouge.pas">
+            <Form>Form_FeuRouge</Form>
+            <FormType>dfm</FormType>
+        </DCCReference>
+        <DCCReference Include="FeuVert.pas">
+            <Form>Form_FeuVert</Form>
+            <FormType>dfm</FormType>
+        </DCCReference>
         <RidlCompile Include="MCMTTelescope.ridl"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
