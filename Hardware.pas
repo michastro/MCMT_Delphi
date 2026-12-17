@@ -36,6 +36,7 @@ type
     FRightAscension: Double; // heures, valide en suivi
     FHourAngle: Double; // heures, valide a l'arret
     FDeclination: Double; // degres
+    FMoveActif: array[0..1] of Boolean;
     procedure ASK_FortelescopeOrientation(Latitude: Double);
     Procedure CalculePositionMonture;
     function Calibrate(Alpha, Delta: Double): boolean; stdcall;
@@ -2145,6 +2146,7 @@ begin
   begin
     STrace := 'Slewing=false';
   end;
+  Result := Result or FMoveActif[0] or FMoveActif[1];
   WriteToTrace(STrace);
   LogEndProc(procName, NiveauLog);
 end;
@@ -3655,6 +3657,7 @@ begin
         while IsAxisSlewing_Backlash(Axe) and not(MoveAxisEnCours) do
           WaitMainthread(procName);
         sendcommand(astring, 0, Axe);
+        FMoveActif[Axe] := Rate <> 0;
         if Rate = 0 then
           MoveAxisEnCours := false
         else
@@ -4305,10 +4308,10 @@ begin
         H__ := Int(temp);
         M__ := Int((abs(temp) - abs(H__)) * 60);
         S__ := 60 * frac((abs(temp) - abs(H__)) * 60);
-        if fTrackingDemande <> fTrackingRate then
+        if fTrackingDemande <> fTrackingCourant then
         begin
-          fTrackingRate := fTrackingDemande;
-          if fTrackingRate = 0 then
+          fTrackingCourant := fTrackingDemande;
+          if fTrackingDemande = 0 then
           begin
             if not(MCMT2021) then
               V := 80000000 / FactVitesse
@@ -4327,13 +4330,13 @@ begin
           end;
         end;
 
-        if ((ExternalMCMT_PEC.Activated) or (fTrackingRate <> 0)) and
+        if ((ExternalMCMT_PEC.Activated) or (fTrackingCourant <> 0)) and
           (IsAxisSlewing_Backlash(C_Alpha) = false) then
         begin
           if now - StampCorrection > 0.000009259 then
           // pas de correction si la derniere moins de 0.8s
           begin
-            case fTrackingRate of
+            case fTrackingCourant of
               1:
                 FactVitesse := FactVitesse * 0.976331; // Lunaire
               2:

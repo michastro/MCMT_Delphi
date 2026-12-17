@@ -599,8 +599,7 @@ Const
 begin
   CheckConnected;
   LogEnterProc(procName, NiveauLog);
-  CheckConnected;
-  if FTrackingRate <> 0 then
+  if fTrackingDemande <> 0 then
     Result := 0
   else
     Result := Mount.DeclinationRate;
@@ -736,10 +735,10 @@ Const
 begin
   CheckConnected;
   LogEnterProc(procName, NiveauLog);
-  if FTrackingRate <> 0 then
+  if fTrackingDemande <> 0 then
     Result := 0
   else
-    Result := Mount.DeclinationRate;
+    Result := Mount.RightAscensionRate;
   LogEndProc(procName + ' ' + FloatToStr(Result), NiveauLog);
 end;
 
@@ -942,14 +941,14 @@ begin
   LogProc(procName, format('Axe=%d Rate=%6.4f', [Axis, Rate]), NiveauLog);
   Mount.WriteToTrace(format('MoveAxis Axe=%d Rate=%6.4f', [Axis, Rate]));
   if (Axis = axisTertiary) then
-    raise EOleSysError.Create('not implemented', $80040401, 0);
+    AscomError('not implemented', E_INVALID_VALUE);
   VAbs := Abs(Rate);
   if (FreeSpeed) then
   begin
     VMini := 0;
     Vmaxi := VitesseMax[Axis, 3];
     if VAbs > Vmaxi then
-      raise EOleSysError.Create('InvalidValueException', $80040401, 0);
+      AscomError('InvalidValueException', E_INVALID_VALUE);
   end
   else
   begin
@@ -971,7 +970,7 @@ begin
       if (VAbs > VMini * 0.995) and (VAbs < Vmaxi * 1.005) then
         OK3 := True;
       if not(OK1 or OK2 or OK3) then
-        raise EOleSysError.Create('InvalidValueException', $80040401, 0);
+        AscomError('InvalidValueException', E_INVALID_VALUE);
     end;
   end;
   Mount.MoveAxis(Axis, Rate);
@@ -1025,7 +1024,7 @@ Const
 begin
   CheckConnected;
   LogEnterProc(procName + ' ' + FloatToStr(Value), NiveauLog);
-  if FTrackingRate <> 0 then
+  if fTrackingDemande <> 0 then
     AscomError('InvalidOperationException', E_INVALID_OP);
   Mount.DeclinationRate := Value;
   LogEndProc(procName, NiveauLog);
@@ -1053,7 +1052,7 @@ Const
 begin
   CheckConnected;
   LogEnterProc(procName + FloatToStr(Value), NiveauLog);
-  if FTrackingRate <> 0 then
+  if FTrackingDemande <> 0 then
     AscomError('InvalidOperationException', E_INVALID_OP);
   Mount.RightAscensionRate := Value;
   LogEndProc(procName, NiveauLog);
@@ -1121,6 +1120,11 @@ begin
   CheckConnected;
   if (Value < 0) or (Value > 3) then
     AscomError('Invalid tracking rate', E_INVALID_VALUE);
+  if Value <> 0 then
+  begin
+    Mount.DeclinationRate := 0;
+    Mount.RightAscensionRate := 0;
+  end;
   fTrackingDemande := Value;
 end;
 

@@ -243,9 +243,9 @@ var
   Version:string;
   MicroPas : word;
   InitPossible:boolean;
-  fTrackingRate   :DriveRates;
   fTrackingDemande:integer;
-  FactVitesse           : Double;
+  fTrackingCourant:integer;
+  FactVitesse : Double;
   DernierRetrieve: TTime;
   NiveauGlobalLog:byte;
   LogEnabled:boolean;

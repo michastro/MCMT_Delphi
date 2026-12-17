@@ -346,7 +346,7 @@ end;
 
 procedure TForm2.Button2Click(Sender: tobject);
 begin
-  fTrackingRate := 1;
+  fTrackingDemande := 1;
 end;
 
 procedure TForm2.ButtonEastMouseDown(Sender: tobject; Button: TMouseButton;
@@ -629,6 +629,8 @@ begin
   ButtonExtensionBasse.Caption := '▼';
   ExtensionBasseRaquette := False;
   Form2.Left := 10;
+  fTrackingDemande:=driveSidereal;
+  fTrackingCourant:=fTrackingDemande;
 end;
 
 procedure TForm2.RadioButtonKingMouseUp(Sender: tobject; Button: TMouseButton;
@@ -746,7 +748,7 @@ begin
     LabelFactVitesse.Caption := format('Fact:%1.6f', [fFactVitesse]); // 5.4
     LabelCodeur.Caption := format('Codeur:%d', [fCodeurPEC]);
     LabelCodeur_Arcsec.Caption := format('Cod:%6.2f', [fCodeur_Arcsec]); // 5.4
-    Case fTrackingRate of
+    Case fTrackingDemande of
       driveSidereal:
         begin
           RadioButtonSideral.Checked := True;
