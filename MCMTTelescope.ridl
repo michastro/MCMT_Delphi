@@ -6,7 +6,7 @@
 // Toutefois, lors de l'application de changements via l'éditeur, ce fichier sera régénéré
 // et les commentaires et les changements de formatage seront perdus.
 // ************************************************************************ //
-// Fichier généré le 15/12/2026 18:04:36 (- $Rev: 12980 $, 110042250).
+// Fichier généré le 16/12/2026 22:45:28 (- $Rev: 12980 $, 32049671).
 
 [
   uuid(49ADD8E9-8A46-53BE-BC8A-336235D9B8C9),
@@ -22,6 +22,7 @@ library MCMTTelescope
   interface IStateValue;
   interface IStateValueCollection;
   interface IAxisRates;
+  interface IRate;
   interface ITrackingRates;
   coclass Telescope;
 
@@ -341,6 +342,22 @@ library MCMTTelescope
     [propget, id(0xFFFFFFFC)]
     HRESULT _stdcall _NewEnum([out, retval]  IUnknown** Value);
     [id(0x00000002)]
+    HRESULT _stdcall Dispose(void);
+  };
+
+  [
+    uuid(7B2E5C1A-3F4D-4A68-9E0B-5D1C8A6F2E93),
+    version(1.0),
+    dual,
+    oleautomation
+  ]
+  interface IRate: IDispatch
+  {
+    [propget, id(0x00000001)]
+    HRESULT _stdcall Minimum([out, retval] double* Value);
+    [propget, id(0x00000002)]
+    HRESULT _stdcall Maximum([out, retval] double* Value);
+    [id(0x00000003)]
     HRESULT _stdcall Dispose(void);
   };
 

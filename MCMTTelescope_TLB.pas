@@ -12,7 +12,7 @@ unit MCMTTelescope_TLB;
 // ************************************************************************ //
 
 // $Rev: 98336 $
-// Fichier généré le 14/12/2026 17:04:14 depuis la bibliothèque de types ci-dessous.
+// Fichier généré le 16/12/2026 22:45:14 depuis la bibliothèque de types ci-dessous.
 
 // ************************************************************************  //
 // Biblio. types : D:\Astro\ASCOM\MCMT2021_Delphi\MCMTTelescope (1)
@@ -52,6 +52,7 @@ const
   IID_IStateValue: TGUID = '{89D93494-0CCF-5EC8-8BEA-ABD8AD5D7F45}';
   IID_IStateValueCollection: TGUID = '{AF5A8E4D-BC9B-51C3-8DA0-9797ED776979}';
   IID_IAxisRates: TGUID = '{CF947ACA-1D4E-5A84-806C-BBE4CC90DD45}';
+  IID_IRate: TGUID = '{7B2E5C1A-3F4D-4A68-9E0B-5D1C8A6F2E93}';
   IID_ITrackingRates: TGUID = '{40FACD23-A495-5552-B272-9B82DD86D29C}';
   CLASS_Telescope: TGUID = '{387DF9EE-4A5F-5BE1-845A-0890BDCAE3E1}';
 
@@ -123,6 +124,8 @@ type
   IStateValueCollectionDisp = dispinterface;
   IAxisRates = interface;
   IAxisRatesDisp = dispinterface;
+  IRate = interface;
+  IRateDisp = dispinterface;
   ITrackingRates = interface;
   ITrackingRatesDisp = dispinterface;
 
@@ -464,6 +467,32 @@ type
     property Count: Integer readonly dispid 1;
     property _NewEnum: IUnknown readonly dispid -4;
     procedure Dispose; dispid 2;
+  end;
+
+// *********************************************************************//
+// Interface :   IRate
+// Indicateurs : (4416) Dual OleAutomation Dispatchable
+// GUID :        {7B2E5C1A-3F4D-4A68-9E0B-5D1C8A6F2E93}
+// *********************************************************************//
+  IRate = interface(IDispatch)
+    ['{7B2E5C1A-3F4D-4A68-9E0B-5D1C8A6F2E93}']
+    function Get_Minimum: Double; safecall;
+    function Get_Maximum: Double; safecall;
+    procedure Dispose; safecall;
+    property Minimum: Double read Get_Minimum;
+    property Maximum: Double read Get_Maximum;
+  end;
+
+// *********************************************************************//
+// DispIntf :    IRateDisp
+// Indicateurs : (4416) Dual OleAutomation Dispatchable
+// GUID :        {7B2E5C1A-3F4D-4A68-9E0B-5D1C8A6F2E93}
+// *********************************************************************//
+  IRateDisp = dispinterface
+    ['{7B2E5C1A-3F4D-4A68-9E0B-5D1C8A6F2E93}']
+    property Minimum: Double readonly dispid 1;
+    property Maximum: Double readonly dispid 2;
+    procedure Dispose; dispid 3;
   end;
 
 // *********************************************************************//

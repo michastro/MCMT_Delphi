@@ -15,12 +15,17 @@ const
   SITE_LONGITUDE = 2.70; // degres, positif vers l'Est
   Stopping: integer = 0;
 
+function ReturnVersionDLL_str(Index: integer): string;
+
 type
-  TDirection                     = (DNord, DSud, DEst, DOuest, DNone);
-  TSpeed                         = (SMax, SMedium, SSideral, SNone);
-  Tspeeds=record
-    SpeedAlpha: TSpeed; // Pour connaître la vitesse imposée en Alpha suivant l'objet TSpeed
-    SpeedDelta: TSpeed; // Pour connaître la vitesse imposée en Delta suivant l'objet TSpeed
+  TDirection = (DNord, DSud, DEst, DOuest, DNone);
+  TSpeed = (SMax, SMedium, SSideral, SNone);
+
+  Tspeeds = record
+    SpeedAlpha: TSpeed;
+    // Pour connaître la vitesse imposée en Alpha suivant l'objet TSpeed
+    SpeedDelta: TSpeed;
+    // Pour connaître la vitesse imposée en Delta suivant l'objet TSpeed
   end;
 
   TMount = class
@@ -35,8 +40,7 @@ type
     Procedure CalculePositionMonture;
     function Calibrate(Alpha, Delta: Double): boolean; stdcall;
     function InitTelescopeSeeker(var Alpha, Delta, Latitude, Longitude,
-        Accuracy: Double): boolean;
-    Function IsMCMTSlewing(Axis: integer): boolean;
+      Accuracy: Double): boolean;
     function IsAxisSlewing_Backlash(Axis: integer): boolean;
     procedure MoveAxe(MoveSteps, Axe: integer);
     Function Move(MoveStepsAlpha, MoveStepsDelta: integer): boolean;
@@ -61,6 +65,8 @@ type
     function Get_UTCDate: TDateTime;
     function Get_DeclinationRate: Double;
     procedure Set_DeclinationRate(Value: Double);
+    function Get_RightAscensionRate: Double;
+    procedure Set_RightAscensionRate(Value: Double);
     function SetFreeSpeed(Speed_rad: Double; device: integer): boolean;
     procedure SetVitesseMinMax;
     constructor Create;
@@ -74,6 +80,7 @@ type
     function Get_RawPositionDeltaInit_arcsecCodeurs: Double;
     function Get_DestinationSideOfPier(RightAscension, Declination: Double)
       : PierSide;
+    Function IsMCMTSlewing(Axis: integer): boolean;
     procedure MoveAxis(Axe: TelescopeAxes; Rate: Double);
     function MoveTelescopeSub(Direction: TDirection; Speed: TSpeed;
       HandleGerMount: boolean): boolean;
@@ -86,6 +93,7 @@ type
     procedure SlewToCoordinatesAsync(RightAscension, Declination: Double);
     procedure SlewToTarget;
     procedure SlewToTargetAsync;
+    function STOP_ALL_Telescope: boolean;
     function STOPTelescope(Alpha, Delta: boolean): boolean;
     procedure SyncToCoordinates(RightAscension, Declination: Double);
     procedure SyncToTarget;
@@ -105,6 +113,8 @@ type
     property PECCodeur: integer read Get_PECCodeur;
     property DeclinationRate: Double read Get_DeclinationRate
       write Set_DeclinationRate;
+    property RightAscensionRate: Double read Get_RightAscensionRate
+      write Set_RightAscensionRate;
     property RawPositionAlpha_arcsecCodeurs: Double
       read Get_RawPositionAlpha_arcsecCodeurs;
     property RawPositionAlphaInit_arcsecCodeurs: Double
@@ -162,7 +172,7 @@ type
 
 var
   Mount: TMount;
-  Speeds            : Tspeeds           ;
+  Speeds: Tspeeds;
   TimerAlphaPulse: TTimerPulse;
   TimerDecliPulse: TTimerPulse;
   TimerBacklash: TTimerBacklash;
@@ -315,7 +325,7 @@ end;
 /// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-procedure Tmount.WriteToTrace(Data: string);
+procedure TMount.WriteToTrace(Data: string);
 var
   Heure: string;
 begin
@@ -345,10 +355,10 @@ var
   i: integer;
 Const
   procName = 'AbortSlew_Core';
-  NiveauLog=0;
+  NiveauLog = 0;
 
 begin
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   TimerBacklash.Enabled := false;
   TimerRetardateur.Enabled := false;
   Try
@@ -365,7 +375,7 @@ begin
   Finally
   End;
   WriteToTrace('AbortSlew');
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 procedure TMount.ASK_FortelescopeOrientation(Latitude: Double);
@@ -2087,10 +2097,20 @@ begin
     FRightAscension := STSTel.Alpha / Pi * 12;
     Result := FRightAscension;
     WriteToTrace('RightAscension-->' + FloatToStr(Result));
-    LogEndProc(procName,NiveauLog);
+    LogEndProc(procName, NiveauLog);
   finally
     FLock.Leave;
   end;
+end;
+
+function TMount.Get_RightAscensionRate: Double;
+Const
+  procName = 'Get_RightAscensionRate';
+  NiveauLog = 0;
+begin
+  LogEnterProc(procName, NiveauLog);
+  Result := fRightAscensionRate;
+  LogEndProc(procName + ' ' + FloatToStr(Result), NiveauLog);
 end;
 
 function TMount.Get_SiderealTime: Double;
@@ -2224,7 +2244,7 @@ const
   Code_ASCII_Touche_CTRL = 17;
   procName = 'InitTelescopeSeeker_DLL';
   Clignotement = 500;
-  NiveauLog=0;
+  NiveauLog = 0;
 Begin
 
   (* ALWAYS IN MAIN THREAD *)
@@ -2243,18 +2263,18 @@ Begin
   then
   begin
     Demande_de_Retournement := True;
-    Logproc(procName, 'Demande_de_Retournement = True',NiveauLog);
+    Logproc(procName, 'Demande_de_Retournement = True', NiveauLog);
   end
   else
   begin
     Demande_de_Retournement := false;
-    Logproc(procName, 'Demande_de_Retournement = False',NiveauLog);
+    Logproc(procName, 'Demande_de_Retournement = False', NiveauLog);
   end;
 
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   Logproc(procName, 'Alpha = ' + FloatToStr(Alpha) + ' ; Delta = ' +
     FloatToStr(Delta) + ' ; Latitude = ' + FloatToStr(Latitude) +
-    ' ; Longitude = ' + FloatToStr(Longitude),NiveauLog);
+    ' ; Longitude = ' + FloatToStr(Longitude), NiveauLog);
 
   SectionSTSTel.Enter;
   L_AlphaPointage := STSTel.AlphaPointage;
@@ -2265,7 +2285,7 @@ Begin
   if not RetrieveDataAlphaDelta then
   begin
     Result := false;
-    Logproc(procName, 'End Slew with error!',NiveauLog);
+    Logproc(procName, 'End Slew with error!', NiveauLog);
     Exit;
   end;
 
@@ -2274,8 +2294,9 @@ Begin
   // Angle horaire de la cible
 
   Logproc(procName, 'AH=' + FloatToStr(Longitude) + ' ' + FloatToStr(Alpha) +
-    ' ' + FloatToStr(SpeedIntMCMT.GMT),NiveauLog);
-  Logproc(procName, 'Angle Horaire =' + FloatToStr(GerMountSetup.AngleHoraire),NiveauLog);
+    ' ' + FloatToStr(SpeedIntMCMT.GMT), NiveauLog);
+  Logproc(procName, 'Angle Horaire =' + FloatToStr(GerMountSetup.AngleHoraire),
+    NiveauLog);
 
   TimerRetardateur.DabordAlpha := false;
   TimerRetardateur.DabordDelta := false;
@@ -2307,7 +2328,8 @@ Begin
       cos(L_DeltaPointage) * cos(L_AlphaPointage - Alpha));
     if L_AlphaPointage - Alpha > Pi then
       Rayon_Pointage := T_2pi - Rayon_Pointage;
-    Logproc(procName, 'Rayon de pointage = ' + FloatToStr(Rayon_Pointage),NiveauLog);
+    Logproc(procName, 'Rayon de pointage = ' + FloatToStr(Rayon_Pointage),
+      NiveauLog);
 
     if GerMountSetup.Monture_Allemande then
 
@@ -2343,7 +2365,7 @@ Begin
 
           then // le tube sera à l'Ouest du pied : non retourné
           begin
-            Logproc(procName, 'Pointage dans l''état non retourné',NiveauLog);
+            Logproc(procName, 'Pointage dans l''état non retourné', NiveauLog);
             LongitudeHoraire := GerMountSetup.AngleHoraire + Pi_d_2;
             if LongitudeHoraire > Pi then
               LongitudeHoraire := LongitudeHoraire - T_2pi;
@@ -2352,7 +2374,7 @@ Begin
 
           else // le tube sera à l'Est du pied : retourné
           begin
-            Logproc(procName, 'Pointage dans l''état retourné',NiveauLog);
+            Logproc(procName, 'Pointage dans l''état retourné', NiveauLog);
             LongitudeHoraire := GerMountSetup.AngleHoraire - Pi_d_2;
             if LongitudeHoraire < -Pi then
               LongitudeHoraire := LongitudeHoraire + T_2pi;
@@ -2396,7 +2418,8 @@ Begin
 
         then // retournement
         begin
-          Logproc(procName, 'Echec du pointage de proximité -> retournement',NiveauLog);
+          Logproc(procName, 'Echec du pointage de proximité -> retournement',
+            NiveauLog);
           LongitudeHoraire := LongitudeHoraire - Pi;
           if LongitudeHoraire < -Pi then
             LongitudeHoraire := LongitudeHoraire + T_2pi;
@@ -2406,7 +2429,8 @@ Begin
 
         else
         begin
-          Logproc(procName, 'Pointage de proximité réussi sans retournement',NiveauLog);
+          Logproc(procName, 'Pointage de proximité réussi sans retournement',
+            NiveauLog);
         end;
       end
       // fin de test de pointage sans retournement sur ordre *************
@@ -2421,7 +2445,7 @@ Begin
         // et que l'on ne se trouve pas en procédure de Park
         then
         begin
-          Logproc(procName, 'tentative de retournement sur ordre',NiveauLog);
+          Logproc(procName, 'tentative de retournement sur ordre', NiveauLog);
           AnglePolaire := -GerMountSetup.AnglePolairePointage;
           if TelescopeOuest
 
@@ -2445,7 +2469,8 @@ Begin
 
           then // pointage impossible
           begin
-            Logproc(procName, 'Feu rouge pour le retournement sur ordre',NiveauLog);
+            Logproc(procName, 'Feu rouge pour le retournement sur ordre',
+              NiveauLog);
             Form_FeuRouge := TForm_FeuRouge.Create(nil);
             Form_FeuRouge.Show;
             Daccord_Renoncer := false;
@@ -2468,7 +2493,8 @@ Begin
               Daccord_Renoncer := True;
             if Daccord_Renoncer then
             begin
-              Logproc(procName, 'Retournement sur ordre : sage renoncement',NiveauLog);
+              Logproc(procName, 'Retournement sur ordre : sage renoncement',
+                NiveauLog);
               Result := True;
               Form_FeuRouge.Free;
               Form_FeuRouge := Nil;
@@ -2477,13 +2503,14 @@ Begin
             Form_FeuRouge.Free;
             Form_FeuRouge := Nil;
             Logproc(procName,
-              'Retournement sur ordre : "perseverare diabolicum"',NiveauLog);
+              'Retournement sur ordre : "perseverare diabolicum"', NiveauLog);
           end
 
           else
 
           begin // retournement sans problème
-            Logproc(procName, 'Feu vert pour le retournement sur ordre',NiveauLog);
+            Logproc(procName, 'Feu vert pour le retournement sur ordre',
+              NiveauLog);
             Form_FeuVert := TForm_FeuVert.Create(nil);
             Form_FeuVert.Show;
             Daccord_Confirmer := false;
@@ -2506,7 +2533,8 @@ Begin
               Daccord_Confirmer := True;
             if not(Daccord_Confirmer) then
             begin
-              Logproc(procName, 'Feu vert pour le retournement sur ordre',NiveauLog);
+              Logproc(procName, 'Feu vert pour le retournement sur ordre',
+                NiveauLog);
               Result := True;
               Form_FeuVert.Free;
               Form_FeuVert := Nil;
@@ -2514,7 +2542,8 @@ Begin
             end;
             Form_FeuVert.Free;
             Form_FeuVert := Nil;
-            Logproc(procName, 'Confirmation du retournement sur ordre',NiveauLog);
+            Logproc(procName, 'Confirmation du retournement sur ordre',
+              NiveauLog);
           end;
 
         end;
@@ -2553,7 +2582,7 @@ Begin
       // ceci afin d'éviter de traverser la zone critique Est
       begin
         Logproc(procName,
-          'Pointage précédé d''une sortie des positions basses Est',NiveauLog);
+          'Pointage précédé d''une sortie des positions basses Est', NiveauLog);
         TimerRetardateur.DabordAlpha := True;
         TimerRetardateur.Declanchement := LongitudeHoraireCritiqueEst - Ecart
       end;
@@ -2578,7 +2607,8 @@ Begin
       // des deux moteurs.
       begin
         Logproc(procName,
-          'Pointage pénétrant dans la zone des positions basses Est',NiveauLog);
+          'Pointage pénétrant dans la zone des positions basses Est',
+          NiveauLog);
 
         // Si le télescope se trouve trop près de la zone critique Est
         if GerMountSetup.LongitudeHorairePointage - LongitudeHoraireCritiqueEst
@@ -2626,7 +2656,8 @@ Begin
       // ceci afin d'éviter de traverser la zone critique Ouest
       begin
         Logproc(procName,
-          'Pointage précédé d''une sortie des positions basses Ouest',NiveauLog);
+          'Pointage précédé d''une sortie des positions basses Ouest',
+          NiveauLog);
         TimerRetardateur.DabordAlpha := True;
         TimerRetardateur.Declanchement := LongitudeHoraireCritiqueOuest + Ecart
       end;
@@ -2652,7 +2683,8 @@ Begin
       // des deux moteurs.
       begin
         Logproc(procName,
-          'Pointage pénétrant dans la zone des positions basses Ouest',NiveauLog);
+          'Pointage pénétrant dans la zone des positions basses Ouest',
+          NiveauLog);
 
         // Si le télescope se trouve trop près de la zone critique Ouest
         if (LongitudeHoraireCritiqueOuest -
@@ -2692,7 +2724,8 @@ Begin
       // ce qui permet d'éviter le passage éventuel sous l'horizon
       begin
         Logproc(procName,
-          'Pointage avec retardement maximal du mouvement en déclinaison',NiveauLog);
+          'Pointage avec retardement maximal du mouvement en déclinaison',
+          NiveauLog);
         TimerRetardateur.DabordAlpha := True;
         TimerRetardateur.Declanchement := LongitudeHoraire - Sign(AlphaDiff) *
           abs(DeltaDiff) / Omega_DEC_sur_Omega_AD;
@@ -2738,7 +2771,7 @@ Begin
 
           then // le tube sera pointé dans l'état non retourné
           begin
-            Logproc(procName, 'Pointage dans l''état non retourné',NiveauLog);
+            Logproc(procName, 'Pointage dans l''état non retourné', NiveauLog);
             LongitudeHoraire := GerMountSetup.AngleHoraire + Pi_d_2;
             // -Pi/2 < LongitudeHoraire < +3*Pi/2
             AnglePolaire := Sign(Lieu.Lat) * Pi_d_2 - Delta;
@@ -2746,7 +2779,7 @@ Begin
 
           else // le tube sera pointé dans l'état retourné
           begin
-            Logproc(procName, 'Pointage dans l''état retourné',NiveauLog);
+            Logproc(procName, 'Pointage dans l''état retourné', NiveauLog);
             LongitudeHoraire := GerMountSetup.AngleHoraire - Pi_d_2;
             // -3*Pi/2 < LongitudeHoraire < +Pi/2
             if LongitudeHoraire < -Pi_d_2 then
@@ -2790,7 +2823,8 @@ Begin
 
           then // Alors retournement
           begin
-            Logproc(procName, 'Echec du pointage de proximité -> retournement',NiveauLog);
+            Logproc(procName, 'Echec du pointage de proximité -> retournement',
+              NiveauLog);
             LongitudeHoraire := LongitudeHoraire - Pi;
             if LongitudeHoraire < -Pi_d_2 then
               LongitudeHoraire := LongitudeHoraire + T_2pi;
@@ -2800,7 +2834,8 @@ Begin
 
           else
           begin
-            Logproc(procName, 'Pointage de proximité réussi sans retournement',NiveauLog);
+            Logproc(procName, 'Pointage de proximité réussi sans retournement',
+              NiveauLog);
           end;
         end;
       end
@@ -2814,7 +2849,7 @@ Begin
 
         then // et que l'on ne se trouve pas en procédure de Park
         begin
-          Logproc(procName, 'tentative de retournement sur ordre',NiveauLog);
+          Logproc(procName, 'tentative de retournement sur ordre', NiveauLog);
           AnglePolaire := -GerMountSetup.AnglePolairePointage;
           if GerMountSetup.LongitudeHorairePointage < Pi_d_2 //
           then
@@ -2835,7 +2870,8 @@ Begin
 
           then
           begin // pointage impossible
-            Logproc(procName, 'Feu rouge pour le retournement sur ordre',NiveauLog);
+            Logproc(procName, 'Feu rouge pour le retournement sur ordre',
+              NiveauLog);
             Form_FeuRouge := TForm_FeuRouge.Create(nil);
             Form_FeuRouge.Show;
             Daccord_Renoncer := false;
@@ -2858,7 +2894,8 @@ Begin
               Daccord_Renoncer := True;
             if Daccord_Renoncer then
             begin
-              Logproc(procName, 'Retournement sur ordre : sage renoncement',NiveauLog);
+              Logproc(procName, 'Retournement sur ordre : sage renoncement',
+                NiveauLog);
               Result := True;
               Form_FeuRouge.Free;
               Form_FeuRouge := Nil;
@@ -2868,14 +2905,15 @@ Begin
             Form_FeuRouge.Free;
             Form_FeuRouge := Nil;
             Logproc(procName,
-              'Retournement sur ordre : "perseverare diabolicum"',NiveauLog);
+              'Retournement sur ordre : "perseverare diabolicum"', NiveauLog);
 
           end
 
           else
 
           begin // retournement sans problème
-            Logproc(procName, 'Feu vert pour le retournement sur ordre',NiveauLog);
+            Logproc(procName, 'Feu vert pour le retournement sur ordre',
+              NiveauLog);
             Form_FeuVert := TForm_FeuVert.Create(nil);
             Form_FeuVert.Show;
             Daccord_Confirmer := false;
@@ -2898,7 +2936,8 @@ Begin
               Daccord_Confirmer := True;
             if not(Daccord_Confirmer) then
             begin
-              Logproc(procName, 'Annulation du retournement sur ordre',NiveauLog);
+              Logproc(procName, 'Annulation du retournement sur ordre',
+                NiveauLog);
               Result := True;
               Form_FeuVert.Free;
               Form_FeuVert := Nil;
@@ -2906,7 +2945,8 @@ Begin
             end;
             Form_FeuVert.Free;
             Form_FeuVert := Nil;
-            Logproc(procName, 'Confirmation du retournement sur ordre',NiveauLog);
+            Logproc(procName, 'Confirmation du retournement sur ordre',
+              NiveauLog);
           end;
 
         end
@@ -2919,7 +2959,7 @@ Begin
 
       then // Si, après retournement, on est trop loin du pôle
       begin // pointage impossible
-        Logproc(procName, 'Feu rouge : trop bas sous le pôle',NiveauLog);
+        Logproc(procName, 'Feu rouge : trop bas sous le pôle', NiveauLog);
         Form_FeuRouge := TForm_FeuRouge.Create(nil);
         Form_FeuRouge.Show;
         Daccord_Renoncer := false;
@@ -2942,8 +2982,8 @@ Begin
           Daccord_Renoncer := True;
         if Daccord_Renoncer then
         begin
-          Logproc(procName,
-            'Pointage trop bas sous le pôle : sage renoncement',NiveauLog);
+          Logproc(procName, 'Pointage trop bas sous le pôle : sage renoncement',
+            NiveauLog);
           Result := True;
           Form_FeuRouge.Free;
           Form_FeuRouge := Nil;
@@ -2951,7 +2991,8 @@ Begin
           { c'est plus sage en effet }
         end;
         Logproc(procName,
-          'Pointage trop bas sous le pôle : "perseverarer diabolicum"',NiveauLog);
+          'Pointage trop bas sous le pôle : "perseverarer diabolicum"',
+          NiveauLog);
         Form_FeuRouge.Free;
         Form_FeuRouge := Nil;
       end;
@@ -2977,7 +3018,8 @@ Begin
         sous l'horizon. *)
 
       begin
-        Logproc(procName, 'Pointage de l''extrême Ouest à l''extrême Est',NiveauLog);
+        Logproc(procName, 'Pointage de l''extrême Ouest à l''extrême Est',
+          NiveauLog);
         MoveStepsDelta :=
           -round(SpeedIntMCMT.Resol_DEC * (GerMountSetup.AnglePolairePointage +
           Lieu.Lat) / T_2pi);
@@ -3033,7 +3075,8 @@ Begin
 
         then
         begin
-          Logproc(procName, 'Pointage retourné se rapprochant de l''horizon',NiveauLog);
+          Logproc(procName, 'Pointage retourné se rapprochant de l''horizon',
+            NiveauLog);
           TimerRetardateur.DabordAlpha := True;
           if AlphaDiff > 0 //
           then
@@ -3055,7 +3098,7 @@ Begin
 
         begin
           Logproc(procName,
-            'Pointage non retourné se rapprochant de l''horizon',NiveauLog);
+            'Pointage non retourné se rapprochant de l''horizon', NiveauLog);
           TimerRetardateur.DabordAlpha := True;
           if LongitudeHoraire > GerMountSetup.LongitudeHorairePointage //
           then
@@ -3173,7 +3216,7 @@ Begin
   MoveStepsDelta := round(SpeedIntMCMT.Resol_DEC * DeltaDiff / (T_2pi));
   MoveStepsAlpha := round(SpeedIntMCMT.Resol_AD * AlphaDiff / (T_2pi));
   Logproc(procName, 'Movesteps ' + IntToStr(MoveStepsAlpha) + ' ' +
-    FloatToStr(MoveStepsDelta),NiveauLog);
+    FloatToStr(MoveStepsDelta), NiveauLog);
 
   // rattrapage de jeu ********************************************************
   // **************************************************************************
@@ -3286,7 +3329,7 @@ Begin
     TimerBacklash.Interval := 1000;
     TimerBacklash.Flag := 0;
     TimerBacklash.Enabled := True;
-    Logproc(procName, 'Backslash enabled',NiveauLog);
+    Logproc(procName, 'Backslash enabled', NiveauLog);
   end;
 
   STSTel.AlphaOldPoint := Alpha; // always in this proc.
@@ -3308,8 +3351,8 @@ Begin
   Accuracy := DegToRad(1 / 30);
   Result := True;
 
-  Logproc(procName, 'End Slewing',NiveauLog);
-  LogEndProc(procName,NiveauLog);
+  Logproc(procName, 'End Slewing', NiveauLog);
+  LogEndProc(procName, NiveauLog);
 
 end;
 
@@ -3370,10 +3413,10 @@ var
   astring: ShortString;
 Const
   procName = 'TelescopeMoveAxe';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
-  LogEnterProc(procName,NiveauLog);
-  Logproc(procName, Format('Axe=%d Step=%d', [Axe, MoveSteps]),NiveauLog);
+  LogEnterProc(procName, NiveauLog);
+  Logproc(procName, Format('Axe=%d Step=%d', [Axe, MoveSteps]), NiveauLog);
   if MoveSteps = 0 then
     Exit;
   If (abs(MoveSteps) > 0) then
@@ -3384,20 +3427,20 @@ begin
     LLSB := abs(MoveSteps) and $FF;
     If MoveSteps < 0 then
       MMSB := MMSB or $80;
-//    While IsMCMTSlewing(Axe) do
-//      WaitMainthread(procName);
+    // While IsMCMTSlewing(Axe) do
+    // WaitMainthread(procName);
     astring := 'p' + AnsiChar(MMSB) + AnsiChar(MSB) + AnsiChar(LSB) +
       AnsiChar(LLSB);
     sendcommand(astring, 0, Axe);
   end;
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 /// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 procedure TMount.MoveAxis(Axe: TelescopeAxes; Rate: Double);
 Const
   procName = 'MoveAxis';
-  NiveauLog=1;
+  NiveauLog = 1;
 var
   StopAlpha, StopDelta: boolean;
   astring: ShortString;
@@ -3434,7 +3477,7 @@ var
   end;
 
 begin
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   if fParked then
   begin
     WriteToTrace('MoveAxis error telescope parked');
@@ -3465,7 +3508,7 @@ begin
     if not(STOPTelescope(StopAlpha, StopDelta)) then
     begin
       WriteToTrace('MoveAxis error Stop impossible');
-      AscomError('Stop Axis impossible', $80040401);
+      AscomError('Stop Axis impossible', E_INVALID_VALUE);
     end;
   end
   else
@@ -3475,7 +3518,12 @@ begin
       STrace := 'MoveAxis RightAscension';
       Axis := C_Alpha;
       StopAlpha := True; // in case of stop!
-      if FreeSpeed then
+      if Rate = 0 then
+      begin
+        astring := 'S' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) + AnsiChar(0);
+        LSpeeds.SpeedAlpha := SSideral;
+      end
+      else if FreeSpeed then
       begin
         VPasPars := Rate / 360 * SpeedIntMCMT.Resol_AD; // Deg/s ->Pas/s
         Compteur := round(150000000 / abs(VPasPars) - 1);
@@ -3538,7 +3586,12 @@ begin
       STrace := 'MoveAxis Declination';
       Axis := C_Delta;
       StopDelta := True; // in case of stop!
-      if FreeSpeed then
+      if Rate = 0 then
+      begin
+        astring := 'S' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) + AnsiChar(0);
+        LSpeeds.SpeedAlpha := SSideral;
+      end
+      else if FreeSpeed then
       begin
         VPasPars := Rate / 360 * SpeedIntMCMT.Resol_AD; // Deg/s ->Pas/s
         Compteur := round(150000000 / abs(VPasPars) - 1);
@@ -3608,7 +3661,7 @@ begin
           MoveAxisEnCours := True;
       except
         WriteToTrace('MoveAxis error move impossible');
-        AscomError('Move Axis impossible', $80040401);
+        AscomError('Move Axis impossible', E_INVALID_VALUE);
       end;
     end
     else
@@ -3616,7 +3669,7 @@ begin
       if not(AxeVitesse(Axis, Ordre)) then
       begin
         WriteToTrace('MoveAxis error move impossible');
-        AscomError('Move Axis impossible', $800404010);
+        AscomError('Move Axis impossible', E_INVALID_VALUE);
       end;
     end;
   end;
@@ -3624,36 +3677,36 @@ begin
   SpeedsSection.Enter;
   Speeds := LSpeeds;
   SpeedsSection.Leave;
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 function TMount.MoveTelescopeSub(Direction: TDirection; Speed: TSpeed;
   HandleGerMount: boolean): boolean;
 var
-  astring: shortstring;
+  astring: ShortString;
   LSpeeds: Tspeeds;
-  OutC: Integer;
+  OutC: integer;
 Const
   procName = 'MoveTelescope';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
-  LogEnterProc(procName,NiveauLog);
-  result := ERROR;
+  LogEnterProc(procName, NiveauLog);
+  Result := ERROR;
 
   If (InterlockedCompareExchange(Stopping, 1, 1) = 1) then
   // Do not enter because stopping is pending
   begin
-    result := NOERROR;
-    LogProc(procName, 'Exits because a stopping is still pending',NiveauLog);
-    LogEndProc(procName,NiveauLog);
+    Result := NOERROR;
+    Logproc(procName, 'Exits because a stopping is still pending', NiveauLog);
+    LogEndProc(procName, NiveauLog);
     Exit;
   end;
 
   SpeedsSection.Enter;
   LSpeeds := Speeds;
-  SpeedsSection.leave;
+  SpeedsSection.Leave;
 
-  LogProc(procName, 'Move_Telescope start',NiveauLog);
+  Logproc(procName, 'Move_Telescope start', NiveauLog);
 
   // Monture allemande ***********************************************
   // Do not handle for mount correction
@@ -3677,7 +3730,7 @@ begin
           case Speed of
             SMax:
               begin // Fournir la vitesse VMax :
-                while IsAxisSlewing_BackLash(C_Delta) do
+                while IsAxisSlewing_Backlash(C_Delta) do
                   WaitMainthread(procName);
 
                 astring := 'X' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) +
@@ -3687,7 +3740,7 @@ begin
               end;
             SMedium:
               begin // Fournir la vitesse VMed :
-                while IsAxisSlewing_BackLash(C_Delta) do
+                while IsAxisSlewing_Backlash(C_Delta) do
                   WaitMainthread(procName);
 
                 astring := 'G' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) +
@@ -3697,7 +3750,7 @@ begin
               end;
             SSideral:
               begin // Fournir la vitesse VMin :
-                while IsAxisSlewing_BackLash(C_Delta) do
+                while IsAxisSlewing_Backlash(C_Delta) do
                   WaitMainthread(procName);
 
                 astring := 'D' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) +
@@ -3714,7 +3767,7 @@ begin
           case Speed of
             SMax:
               begin // Fournir la vitesse VMax :
-                while IsAxisSlewing_BackLash(C_Delta) do
+                while IsAxisSlewing_Backlash(C_Delta) do
                   WaitMainthread(procName);
 
                 astring := 'W' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) +
@@ -3724,7 +3777,7 @@ begin
               end;
             SMedium:
               begin // Fournir la vitesse VMed :
-                while IsAxisSlewing_BackLash(C_Delta) do
+                while IsAxisSlewing_Backlash(C_Delta) do
                   WaitMainthread(procName);
 
                 astring := 'F' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) +
@@ -3734,7 +3787,7 @@ begin
               end;
             SSideral:
               begin // Fournir la vitesse VMin :
-                while IsAxisSlewing_BackLash(C_Delta) do
+                while IsAxisSlewing_Backlash(C_Delta) do
                   WaitMainthread(procName);
 
                 astring := 'Q' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) +
@@ -3751,7 +3804,7 @@ begin
           case Speed of
             SMax:
               begin // Fournir la vitesse VMax :
-                while IsAxisSlewing_BackLash(C_Alpha) do
+                while IsAxisSlewing_Backlash(C_Alpha) do
                   WaitMainthread(procName); // Attend la fin de rampe
 
                 astring := 'W' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) +
@@ -3761,7 +3814,7 @@ begin
               end;
             SMedium:
               begin // Fournir la vitesse VMed :
-                while IsAxisSlewing_BackLash(C_Alpha) do
+                while IsAxisSlewing_Backlash(C_Alpha) do
                   WaitMainthread(procName);
 
                 astring := 'F' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) +
@@ -3771,7 +3824,7 @@ begin
               end;
             SSideral:
               begin // Fournir la vitesse VMin :
-                while IsAxisSlewing_BackLash(C_Alpha) do
+                while IsAxisSlewing_Backlash(C_Alpha) do
                   WaitMainthread(procName);
 
                 astring := 'Q' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) +
@@ -3788,7 +3841,7 @@ begin
           case Speed of
             SMax:
               begin // Fournir la vitesse VMax :
-                while IsAxisSlewing_BackLash(C_Alpha) do
+                while IsAxisSlewing_Backlash(C_Alpha) do
                   WaitMainthread(procName);
 
                 astring := 'X' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) +
@@ -3798,7 +3851,7 @@ begin
               end;
             SMedium:
               begin // Fournir la vitesse VMed :
-                while IsAxisSlewing_BackLash(C_Alpha) do
+                while IsAxisSlewing_Backlash(C_Alpha) do
                   WaitMainthread(procName);
 
                 astring := 'G' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) +
@@ -3808,7 +3861,7 @@ begin
               end;
             SSideral:
               begin // Fournir la vitesse VMin :
-                while IsAxisSlewing_BackLash(C_Alpha) do
+                while IsAxisSlewing_Backlash(C_Alpha) do
                   WaitMainthread(procName);
 
                 astring := 'D' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) +
@@ -3823,32 +3876,32 @@ begin
   Finally
   End;
 
-  result := NOERROR;
+  Result := NOERROR;
 
-  LogProc(procName, 'Move_Telescope end',NiveauLog);
+  Logproc(procName, 'Move_Telescope end', NiveauLog);
 
   SpeedsSection.Enter;
   Speeds := LSpeeds;
-  SpeedsSection.leave;
+  SpeedsSection.Leave;
 
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
-procedure Tmount.Park;
+procedure TMount.Park;
 Const
   procName = 'Park';
-  NiveauLog=0;
+  NiveauLog = 0;
 var
   AH_Temp, Delta_Temp: Double;
 begin
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   WriteToTrace('Park');
   if (not(fParked)) then
   begin
-    if not(fTracking) then
+    if not(FTracking) then
     begin
       ReturnToSideralSpeed;
-      fTracking := True;
+      FTracking := True;
     end;
     AH_Temp := fParkAH * Pi / 12;
     Delta_Temp := fParkDelta * Pi / 180;
@@ -3862,7 +3915,7 @@ begin
     Form2.LabelSideral.Color := clRed;
   end;
   WriteToTrace('Park');
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 function TMount.ParkTel_at(AHPark, Dec2000: Double): boolean;
@@ -3907,14 +3960,14 @@ function TMount.PulseGuide(RaInd, DecInd, MsRa, MsDec: Word): boolean; stdcall;
 // RaInd=0 = ALpha+
 // RaInd=1 = ALpha-
 Const
-  NoFliphandlingDueToGermanMount = False;
+  NoFliphandlingDueToGermanMount = false;
 var
-  astring: shortstring;
+  astring: ShortString;
   b: byte;
-  l: longint;
+  l: longInt;
 begin
   Try
-    result := False;
+    Result := false;
     if PulseGuideFirmware then
     begin
       If (MsRa > 0) then
@@ -3937,11 +3990,11 @@ begin
         b := l and $FF;
         astring := astring + AnsiChar(b);
         sendcommand(astring, 0, C_Alpha);
-        TimerAlphaPulse.StopOrderAlpha := true;
-        TimerAlphaPulse.StopOrderDecli := False;
+        TimerAlphaPulse.StopOrderAlpha := True;
+        TimerAlphaPulse.StopOrderDecli := false;
         TimerAlphaPulse.Interval := MsRa;
-        TimerAlphaPulse.Enabled := true;
-        TimerAlphaPulse.IsPulse := true;
+        TimerAlphaPulse.Enabled := True;
+        TimerAlphaPulse.IsPulse := True;
       end;
       If (MsDec > 0) then
       begin
@@ -3964,10 +4017,10 @@ begin
         astring := astring + AnsiChar(b);
         sendcommand(astring, 0, C_Delta);
         TimerDecliPulse.Interval := MsDec;
-        TimerDecliPulse.StopOrderAlpha := False;
+        TimerDecliPulse.StopOrderAlpha := false;
         TimerDecliPulse.Interval := MsDec;
-        TimerDecliPulse.Enabled := true;
-        TimerDecliPulse.IsPulse := true;
+        TimerDecliPulse.Enabled := True;
+        TimerDecliPulse.IsPulse := True;
       end;
     end
     else
@@ -3984,10 +4037,10 @@ begin
           MoveTelescopeSub(DOuest, SSideral, NoFliphandlingDueToGermanMount);
 
         TimerAlphaPulse.Interval := MsRa;
-        TimerAlphaPulse.StopOrderAlpha := true;
-        TimerAlphaPulse.StopOrderDecli := False;
-        TimerAlphaPulse.Enabled := true;
-        TimerAlphaPulse.IsPulse := true;
+        TimerAlphaPulse.StopOrderAlpha := True;
+        TimerAlphaPulse.StopOrderDecli := false;
+        TimerAlphaPulse.Enabled := True;
+        TimerAlphaPulse.IsPulse := True;
       end;
 
       if (MsDec > 0) then
@@ -4002,13 +4055,13 @@ begin
           MoveTelescopeSub(DSud, SSideral, NoFliphandlingDueToGermanMount);
 
         TimerDecliPulse.Interval := MsDec;
-        TimerDecliPulse.StopOrderAlpha := False;
-        TimerDecliPulse.StopOrderDecli := true;
-        TimerDecliPulse.Enabled := true;
-        TimerDecliPulse.IsPulse := true;
+        TimerDecliPulse.StopOrderAlpha := false;
+        TimerDecliPulse.StopOrderDecli := True;
+        TimerDecliPulse.Enabled := True;
+        TimerDecliPulse.IsPulse := True;
       end;
     end;
-    result := true;
+    Result := True;
   Except
   End;
 end;
@@ -4194,9 +4247,7 @@ begin
       FactVitesse := SpeedIntMCMT.V_Guidage_AD;
       // EcritLog(Format('FactVitesse1:%5.4f', [FactVitesse]));
       // EcritLog(Format('fFactVitesse1:%5.4f', [fFactVitesse]));
-      // AH_Park     := AH(long, G_Alpha, GMT);
-      // GAlpha_Park := G_Alpha;
-      // GDelta_Park := G_Delta;
+      AH_Park := AH(Lieu.Long, L_Alpha, SpeedIntMCMT.GMT);
       If Not IsAxisSlewing_Backlash(C_Alpha) then
       begin
         Logproc(procName, 'No Slewing...', NiveauLog);
@@ -4538,19 +4589,35 @@ end;
 procedure TMount.SetPark;
 Const
   procName = 'SetPark_Core';
-  NiveauLog=0;
+  NiveauLog = 0;
 var
   Alpha: Double;
 begin
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   if fConnected then
   begin
     Alpha := RightAscension;
     fParkAH := SiderealTime - Alpha;
     fParkDelta := Declination;
   end;
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
   WriteToTrace('SetPark');
+end;
+
+procedure TMount.Set_RightAscensionRate(Value: Double);
+Var
+  V_s_par_sids, V_s_par_s, V_rad_par_s: Double;
+Const
+  procName = 'Set_RightAscensionRate';
+  NiveauLog = 0;
+begin
+  LogEnterProc(procName + FloatToStr(Value), NiveauLog);
+  fRightAscensionRate := Value;
+  V_s_par_sids := 15 - Value * 15;
+  V_s_par_s := V_s_par_sids / 0.9972695677;
+  V_rad_par_s := DegToRad(V_s_par_s / 3600);
+  SetFreeSpeed(V_rad_par_s, C_Alpha);
+  LogEndProc(procName, NiveauLog);
 end;
 
 procedure TMount.Set_Tracking(Value: boolean);
@@ -6661,25 +6728,31 @@ end;
 
 procedure TMount.SetVitesseMinMax;
 begin
-    VitesseMin[0, 0] := Pas2Deg(SpeedIntMCMT.V_Corr_P_AD,SpeedIntMCMT.Resol_AD);
-    VitesseMax[0, 0] := Pas2Deg(SpeedIntMCMT.V_Corr_P_AD,SpeedIntMCMT.Resol_AD);
-    VitesseMin[0, 1] := Pas2Deg(SpeedIntMCMT.V_Point_L_AD,SpeedIntMCMT.Resol_AD);
-    VitesseMax[0, 1] := Pas2Deg(SpeedIntMCMT.V_Point_L_AD,SpeedIntMCMT.Resol_AD);
-    VitesseMin[0, 2] := Pas2Deg(SpeedIntMCMT.V_Point_R_AD,SpeedIntMCMT.Resol_AD);
-    VitesseMax[0, 2] := Pas2Deg(SpeedIntMCMT.V_Point_R_AD,SpeedIntMCMT.Resol_AD);
-    VitesseMin[1, 0] := Pas2Deg(SpeedIntMCMT.V_Corr_P_DEC,SpeedIntMCMT.Resol_DEC);
-    VitesseMax[1, 0] := Pas2Deg(SpeedIntMCMT.V_Corr_P_DEC,SpeedIntMCMT.Resol_DEC);
-    VitesseMin[1, 1] := Pas2Deg(SpeedIntMCMT.V_Point_L_DEC,SpeedIntMCMT.Resol_DEC);
-    VitesseMax[1, 1] := Pas2Deg(SpeedIntMCMT.V_Point_L_DEC,SpeedIntMCMT.Resol_DEC);
-    VitesseMin[1, 2] := Pas2Deg(SpeedIntMCMT.V_Point_R_DEC,SpeedIntMCMT.Resol_DEC);
-    VitesseMax[1, 2] := Pas2Deg(SpeedIntMCMT.V_Point_R_DEC,SpeedIntMCMT.Resol_DEC);
-    if FreeSpeed then
-    begin
-      VitesseMin[0, 0] := 0;
-      VitesseMax[0, 3] := Pas2Deg(VitesseMaxFreeSpeed,SpeedIntMCMT.Resol_AD);
-      VitesseMin[1, 0] := 0;
-      VitesseMax[1, 3] := Pas2Deg(VitesseMaxFreeSpeed,SpeedIntMCMT.Resol_DEC);
-    end;
+  VitesseMin[0, 0] := Pas2Deg(SpeedIntMCMT.V_Corr_P_AD, SpeedIntMCMT.Resol_AD);
+  VitesseMax[0, 0] := Pas2Deg(SpeedIntMCMT.V_Corr_P_AD, SpeedIntMCMT.Resol_AD);
+  VitesseMin[0, 1] := Pas2Deg(SpeedIntMCMT.V_Point_L_AD, SpeedIntMCMT.Resol_AD);
+  VitesseMax[0, 1] := Pas2Deg(SpeedIntMCMT.V_Point_L_AD, SpeedIntMCMT.Resol_AD);
+  VitesseMin[0, 2] := Pas2Deg(SpeedIntMCMT.V_Point_R_AD, SpeedIntMCMT.Resol_AD);
+  VitesseMax[0, 2] := Pas2Deg(SpeedIntMCMT.V_Point_R_AD, SpeedIntMCMT.Resol_AD);
+  VitesseMin[1, 0] := Pas2Deg(SpeedIntMCMT.V_Corr_P_DEC,
+    SpeedIntMCMT.Resol_DEC);
+  VitesseMax[1, 0] := Pas2Deg(SpeedIntMCMT.V_Corr_P_DEC,
+    SpeedIntMCMT.Resol_DEC);
+  VitesseMin[1, 1] := Pas2Deg(SpeedIntMCMT.V_Point_L_DEC,
+    SpeedIntMCMT.Resol_DEC);
+  VitesseMax[1, 1] := Pas2Deg(SpeedIntMCMT.V_Point_L_DEC,
+    SpeedIntMCMT.Resol_DEC);
+  VitesseMin[1, 2] := Pas2Deg(SpeedIntMCMT.V_Point_R_DEC,
+    SpeedIntMCMT.Resol_DEC);
+  VitesseMax[1, 2] := Pas2Deg(SpeedIntMCMT.V_Point_R_DEC,
+    SpeedIntMCMT.Resol_DEC);
+  if FreeSpeed then
+  begin
+    VitesseMin[0, 0] := 0;
+    VitesseMax[0, 3] := Pas2Deg(VitesseMaxFreeSpeed, SpeedIntMCMT.Resol_AD);
+    VitesseMin[1, 0] := 0;
+    VitesseMax[1, 3] := Pas2Deg(VitesseMaxFreeSpeed, SpeedIntMCMT.Resol_DEC);
+  end;
 end;
 
 // Stops the telescope (Alpha;delta : axis) and put it back in tracking mode
@@ -6687,18 +6760,18 @@ end;
 procedure TMount.SlewToCoordinates(RightAscension, Declination: Double);
 Const
   procName = 'SlewToCoordinates_Core';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   if fParked then
   begin
     WriteToTrace('SlewToCoordinates error telescope is parked');
-    AscomError('Telescope is parked', $80040401)
+    AscomError('Telescope is parked', E_INVALID_VALUE)
   end
-  else if not(fTracking) then
+  else if not(FTracking) then
   begin
     WriteToTrace('SlewToCoordinates error telescope is not tracking');
-    AscomError('Telescope is not tracking', $80040401)
+    AscomError('Telescope is not tracking', E_INVALID_VALUE)
   end
   else
   begin
@@ -6710,27 +6783,27 @@ begin
     while (IsAxisSlewing_Backlash(C_Delta)) do
       WaitMainthread(procName);
   end;
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 procedure TMount.SlewToCoordinatesAsync(RightAscension, Declination: Double);
 Const
   procName = 'SlewToCoordinatesAsync_Core';
-  NiveauLog=0;
+  NiveauLog = 0;
 var
   Alpha, Delta: Double;
   Accuracy: Double;
 begin
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   if fParked then
   begin
     WriteToTrace('SlewToCoordinatesAsync error telescope is parked');
-    AscomError('Telescope is parked', $80040401)
+    AscomError('Telescope is parked', E_INVALID_VALUE)
   end
-  else if not(fTracking) then
+  else if not(FTracking) then
   begin
     WriteToTrace('SlewToCoordinatesAsync error telescope is not tracking');
-    AscomError('Telescope is not tracking', $80040401)
+    AscomError('Telescope is not tracking', E_INVALID_VALUE)
   end
   else
   begin
@@ -6738,7 +6811,7 @@ begin
     begin
       WriteToTrace
         ('SlewToCoordinatesAsync error right ascension out of [0,24]');
-      AscomError('Right ascension out of [0,24]', $80040401);
+      AscomError('Right ascension out of [0,24]', E_INVALID_VALUE);
     end
     else
     begin
@@ -6749,7 +6822,7 @@ begin
     if (Declination > 90) or (Declination < -90) then
     begin
       WriteToTrace('SlewToCoordinatesAsync error declination out of [-90,90]');
-      AscomError('Declination out of [-90,90]', $80040401);
+      AscomError('Declination out of [-90,90]', E_INVALID_VALUE);
     end
     else
     begin
@@ -6761,24 +6834,24 @@ begin
       FloatToStr(Declination));
     InitTelescopeSeeker(Alpha, Delta, Lieu.Lat, Lieu.Long, Accuracy);
   end;
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 procedure TMount.SlewToTarget;
 Const
   procName = 'SlewToTarget_Core';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   if fParked then
   begin
     WriteToTrace('SlewToTarget error telescope is parked');
-    AscomError('Telescope is parked', $80040401)
+    AscomError('Telescope is parked', E_INVALID_VALUE)
   end
-  else if not(fTracking) then
+  else if not(FTracking) then
   begin
     WriteToTrace('SlewToTarget error telescope is not tracking');
-    AscomError('Telescope is not tracking', $80040401)
+    AscomError('Telescope is not tracking', E_INVALID_VALUE)
   end
   else
   begin
@@ -6789,27 +6862,27 @@ begin
     while (IsAxisSlewing_Backlash(C_Delta)) do
       WaitMainthread(procName);
   end;
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 procedure TMount.SlewToTargetAsync;
 Const
   procName = 'SlewToTargetAsync_Core';
-  NiveauLog=0;
+  NiveauLog = 0;
 var
   Alpha, Delta: Double;
   Accuracy: Double;
 begin
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   if fParked then
   begin
     WriteToTrace('SlewToTargetAsync error telescope is parked');
-    AscomError('Telescope is parked', $80040401)
+    AscomError('Telescope is parked', E_INVALID_VALUE)
   end
-  else if not(fTracking) then
+  else if not(FTracking) then
   begin
     WriteToTrace('SlewToTargetAsync error telescope is not tracking');
-    AscomError('Telescope is not tracking', $80040401)
+    AscomError('Telescope is not tracking', E_INVALID_VALUE)
   end
   else
   begin
@@ -6818,9 +6891,31 @@ begin
     WriteToTrace('SlewToTargetAsync');
     InitTelescopeSeeker(Alpha, Delta, Lieu.Lat, Lieu.Long, Accuracy);
   end;
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
+function TMount.STOP_ALL_Telescope: boolean;
+Const
+  procName = 'STOP_ALL_Telescope';
+var
+  astring: ShortString;
+begin
+  WriteToTrace('Stop All');
+  Result := false;
+  while IsAxisSlewing_Backlash(C_Alpha) do
+    WaitMainthread(procName);
+  astring := 'P' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) + AnsiChar(0);
+  // Commande Park pour AD
+  sendcommand(astring, 0, 0);
+  while IsAxisSlewing_Backlash(C_Delta) do
+    WaitMainthread(procName);
+  astring := 'R' + AnsiChar(0) + AnsiChar(0) + AnsiChar(0) + AnsiChar(0);
+  // Commande vitesse = 0 en DEC;
+  sendcommand(astring, 0, 1);
+  Result := True;
+end;
+
+/// ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 function TMount.STOPTelescope(Alpha, Delta: boolean): boolean;
 // Stoppe le télescope depuis les instructions envoyées par la raquette du télescope
 // une fois la commande stop faite, il faut un certain temps que la rampe descende pour que ca rende la main
@@ -6830,7 +6925,7 @@ var
   LSpeeds: Tspeeds;
 Const
   procName = 'STOPTelescope';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
   InterlockedIncrement(Stopping);
   SpeedsSection.Enter;
@@ -6840,11 +6935,11 @@ begin
   TimerRetardateur.Enabled := false;
   if Alpha then
     if Delta then
-      LogEnterProc(procName + ' Alpha et Delta',NiveauLog)
+      LogEnterProc(procName + ' Alpha et Delta', NiveauLog)
     else
-      LogEnterProc(procName + ' Alpha',NiveauLog)
+      LogEnterProc(procName + ' Alpha', NiveauLog)
   else
-    LogEnterProc(procName + ' Delta',NiveauLog);
+    LogEnterProc(procName + ' Delta', NiveauLog);
   Try
     If Alpha then // Si l'arrêt en Alpha a été demandé ...
     begin
@@ -6934,7 +7029,7 @@ begin
     end;
   Finally
     InterlockedDecrement(Stopping);
-    LogEndProc(procName,NiveauLog);
+    LogEndProc(procName, NiveauLog);
   End;
   Result := True;
 end;
@@ -6942,18 +7037,18 @@ end;
 procedure TMount.SyncToCoordinates(RightAscension, Declination: Double);
 Const
   procName = 'SyncToCoordinates_Core';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   if fParked then
   begin
     WriteToTrace('SyncToCoordinates error telescope is parked');
-    AscomError('Telescope is parked', $80040401)
+    AscomError('Telescope is parked', E_INVALID_VALUE)
   end
-  else if not(fTracking) then
+  else if not(FTracking) then
   begin
     WriteToTrace('SyncToCoordinates error telescope is not tracking');
-    AscomError('Telescope is not tracking', $80040401)
+    AscomError('Telescope is not tracking', E_INVALID_VALUE)
   end
   else
   begin
@@ -6961,53 +7056,53 @@ begin
       (RightAscension < 0) then
     begin
       WriteToTrace('SyncToCoordinates error coordinates not available');
-      AscomError('Coordinates not available', $80040401);
+      AscomError('Coordinates not available', E_INVALID_VALUE);
     end;
-    fDeclination := Declination;
-    fRightAscension := RightAscension;
+    FDeclination := Declination;
+    FRightAscension := RightAscension;
     fTargetDeclination := Declination;
     fTargetRightAscension := RightAscension;
     if not(Calibrate(RightAscension / 12 * Pi, Declination / 180 * Pi)) then
     begin
       WriteToTrace('SyncToCoordinates error sync impossible');
-      AscomError('Sync impossible', $80040401);
+      AscomError('Sync impossible', E_INVALID_VALUE);
     end;
     WriteToTrace('SyncToCoordinates ' + FloatToStr(RightAscension) + ' ' +
       FloatToStr(Declination));
   end;
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 procedure TMount.SyncToTarget;
 Const
   procName = 'SyncToTarget_Core';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   WriteToTrace('Sync To Target');
   if fParked then
   begin
     WriteToTrace('SyncToTarget error telescope is parked');
-    AscomError('Telescope is parked', $80040401)
+    AscomError('Telescope is parked', E_INVALID_VALUE)
   end
-  else if not(fTracking) then
+  else if not(FTracking) then
   begin
     WriteToTrace('SyncToTarget error telescope is not tracking');
-    AscomError('Telescope is not tracking', $80040401)
+    AscomError('Telescope is not tracking', E_INVALID_VALUE)
   end
   else
   begin
-    fDeclination := fTargetDeclination;
-    fRightAscension := fTargetRightAscension;
+    FDeclination := fTargetDeclination;
+    FRightAscension := fTargetRightAscension;
     if not(Calibrate(fTargetRightAscension / 12 * Pi, fTargetDeclination / 180
       * Pi)) then
     begin
       WriteToTrace('SyncToTarget error sync impossible');
-      AscomError('Sync impossible', $80040401);
+      AscomError('Sync impossible', E_INVALID_VALUE);
     end;
     WriteToTrace('SyncToTarget');
   end;
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 function TMount.TelescopeOuest: boolean;
@@ -7021,14 +7116,14 @@ end;
 procedure TMount.Unpark;
 Const
   procName = 'Unpark_Core';
-  NiveauLog=0;
+  NiveauLog = 0;
 var
   astring: ShortString;
   Reg: TRegistry;
   Alpha_Temp, Decli_Temp: Double;
 
 begin
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   WriteToTrace('Unpark');
   if fParked then
   begin
@@ -7061,21 +7156,21 @@ begin
     fParked := false;
     Form2.BitBtnSideral.Enabled := True;
     Form2.LabelSideral.Color := clGreen;
-    fTracking := True;
+    FTracking := True;
   end;
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 Procedure TTimerPulse.TimerEvent(Sender: TObject); // Arrive apres X ms
 begin
   Self.Enabled := false;
   if not(PulseGuideFirmware) then
-    // **    STOPTelescope(StopOrderAlpha, StopOrderDecli);
-    if StopOrderAlpha then
-    begin
-      LEDE.Grey;
-      LEDO.Grey;
-    end;
+    Mount.STOPTelescope(StopOrderAlpha, StopOrderDecli);
+  if StopOrderAlpha then
+  begin
+    LEDE.Grey;
+    LEDO.Grey;
+  end;
   if StopOrderDecli then
   begin
     LEDN.Grey;
@@ -7107,7 +7202,7 @@ begin
           else
             MoveStepsDelta := BackLash.StepDEC;
 
-        // **       TelescopeMove(MoveStepsAlpha, MoveStepsDelta);
+        Mount.Move(MoveStepsAlpha, MoveStepsDelta);
 
         Enabled := false;
       end;
@@ -7132,7 +7227,7 @@ begin
             else
               MoveStepsDelta := BackLash.StepDEC;
 
-          // **          TelescopeMove(MoveStepsAlpha, MoveStepsDelta);
+          Mount.Move(MoveStepsAlpha, MoveStepsDelta);
           Enabled := false;
         end;
       end;
@@ -7182,8 +7277,8 @@ begin
             end;
           end;
           Remet2Pi(Alpha_Temp);
-                    Mount.InitTelescopeSeeker(Alpha_Temp, Delta_Temp, Lieu.Lat, Lieu.Long,
-                      Accuracy);
+          Mount.InitTelescopeSeeker(Alpha_Temp, Delta_Temp, Lieu.Lat, Lieu.Long,
+            Accuracy);
           Flag := 0;
         end;
       0:
@@ -7193,12 +7288,12 @@ begin
           Remet2Pi(Alpha_Temp);
           Delta_Temp := Delta;
           Enabled := false;
-          // **          InitTelescopeSeeker(Alpha_Temp, Delta_Temp, Lieu.Lat, Lieu.Long,
-          // **            Accuracy);
+          Mount.InitTelescopeSeeker(Alpha_Temp, Delta_Temp, Lieu.Lat, Lieu.Long,
+            Accuracy);
           while ((Mount.IsAxisSlewing_Backlash(C_Alpha) = True) or
             (Mount.IsAxisSlewing_Backlash(C_Delta) = True)) do
             WaitMainthread(procName);
-          // **          STOP_ALL_Telescope;
+          Mount.STOP_ALL_Telescope;
           is_Parking := false;
           Park := True;
           BackLash.Activated := BackLash.Saved_Park;
@@ -7242,7 +7337,7 @@ begin
 
     then { Déclanchement du mouvement Delta et arrêt du timer }
     begin
-      // **      TelescopeMoveAxe(MoveSteps, C_Delta);
+      Mount.MoveAxe(MoveSteps, C_Delta);
       Enabled := false
     end;
 
@@ -7255,7 +7350,7 @@ begin
 
     then { Déclanchement du mouvement Alpha et arrêt du timer }
     begin
-      // **      TelescopeMoveAxe(MoveSteps, C_Alpha);
+      Mount.MoveAxe(MoveSteps, C_Alpha);
       Enabled := false
     end;
 

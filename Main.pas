@@ -291,7 +291,7 @@ var
 begin
   if Mount.Tracking then
   begin
-    // **STOP_ALL_Telescope;
+    Mount.STOP_ALL_Telescope;
     Mount.Tracking := False;
     BitBtnSideral.Glyph := BitBtnArret.Glyph;
     LabelSideral.Color := clRed;
@@ -362,13 +362,13 @@ begin
     2:
       Speed := Pas2Deg(SpeedIntMCMT.V_Point_R_AD, SpeedIntMCMT.Resol_AD);
   end;
-  // **MoveAxis_Core(axisPrimary,Speed);
+  Mount.MoveAxis(axisPrimary, Speed);
 end;
 
 procedure TForm2.ButtonEastMouseUp(Sender: tobject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 begin
-  // **MoveAxis_Core(axisPrimary,0);
+  Mount.MoveAxis(axisPrimary, 0);
   ButtonExtensionDroite.SetFocus;
 end;
 
@@ -420,13 +420,13 @@ begin
     2:
       Speed := Pas2Deg(SpeedIntMCMT.V_Point_R_DEC, SpeedIntMCMT.Resol_DEC);
   end;
-  // **MoveAxis_Core(axisSecondary,Speed);
+  Mount.MoveAxis(axisSecondary, Speed);
 end;
 
 procedure TForm2.ButtonNorthMouseUp(Sender: tobject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 begin
-  // **MoveAxis_Core(axisSecondary,0);
+  Mount.MoveAxis(axisSecondary, 0);
   ButtonExtensionDroite.SetFocus;
 end;
 
@@ -437,17 +437,17 @@ begin
   if fparked then
   begin
     ButtonParkUnpark.Caption := 'Park';
-    // **Unpark_Core;
+    Mount.Unpark;
   end
   else
   begin
     ButtonParkUnpark.Caption := 'Unpark';
     if RadioButtonParkPositionPresente.Checked then
     begin
-      // **      Alpha := Get_RightAscension_Core;
-      // **      fParkAH :=Get_SiderealTime_Core- Alpha;
-      // **      fParkDelta := Get_Declination_Core;
-      // **      Park_Core;
+      Alpha := Mount.RightAscension;
+      fParkAH := Mount.SiderealTime - Alpha;
+      fParkDelta := Mount.Declination;
+      Mount.Park;
     end
     else
     begin
@@ -457,7 +457,7 @@ begin
       fParkDelta := Abs(SpinEditParkDECd.Value) + SpinEditParkDECm.Value / 60;
       if SpinEditParkDECd.Value < 0 then
         fParkDelta := -fParkDelta;
-      // **      Park_Core;
+      Mount.Park;
     end;
   end;
 end;
@@ -475,13 +475,13 @@ begin
     2:
       Speed := Pas2Deg(SpeedIntMCMT.V_Point_R_DEC, SpeedIntMCMT.Resol_DEC);
   end;
-  // **  MoveAxis_Core(axisSecondary,-Speed);
+  Mount.MoveAxis(axisSecondary, -Speed);
 end;
 
 procedure TForm2.ButtonSouthMouseUp(Sender: tobject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 begin
-  // **  MoveAxis_Core(axisSecondary,0);
+  Mount.MoveAxis(axisSecondary, 0);
   ButtonExtensionDroite.SetFocus;
 end;
 
@@ -498,13 +498,13 @@ begin
     2:
       Speed := Pas2Deg(SpeedIntMCMT.V_Point_R_AD, SpeedIntMCMT.Resol_AD);
   end;
-  // **  MoveAxis_Core(axisPrimary,-Speed);
+  Mount.MoveAxis(axisPrimary, -Speed);
 end;
 
 procedure TForm2.ButtonWestMouseUp(Sender: tobject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 begin
-  // **  MoveAxis_Core(axisPrimary,0);
+  Mount.MoveAxis(axisPrimary, 0);
   ButtonExtensionDroite.SetFocus;
 end;
 
@@ -532,7 +532,7 @@ procedure TForm2.FormCreate(Sender: tobject);
 var
   Reg: TRegistry;
 begin
-  Form2.Caption := 'MCMT32 V'; // **+ReturnVersionDLL_str(3);
+  Form2.Caption := 'MCMT32 V' + ReturnVersionDLL_str(3);
   try
     Reg := TRegistry.Create;
     Reg.RootKey := HKEY_CURRENT_USER;
@@ -576,12 +576,11 @@ begin
   LEDS := TLED.CreateLED(98, 172);
   LEDE := TLED.CreateLED(10, 80);
   LEDO := TLED.CreateLED(188, 80);
-  // LEDSlewing:=TLED.CreateLED(280,230);
+  LEDSlewing:=TLED.CreateLED(280,230);
   Ecran.Width := 200;
   Ecran.Height := 200;
   With Ecran.Canvas do
   begin
-    // SetSize(200,200);
     Brush.Color := clBlue;
     Rectangle(0, 0, 200, 200);
     Pen.Color := clBlack;
@@ -718,74 +717,74 @@ begin
   try
     RA := Mount.RightAscension; // à la place de la ligne 686
     DC := Mount.Declination; // à la place de la ligne 691
-  RAh := trunc(RA);
-  RAm := trunc((RA - RAh) * 60);
-  RAs := (RA - RAh - RAm / 60) * 3600;
-  LabelRA.Caption := format('RA:%2.0fh%2.0fm%4.2fs', [RAh, RAm, RAs]);
-  DCd := trunc(DC);
-  DCm := trunc((DC - DCd) * 60);
-  DCs := (DC - DCd - DCm / 60) * 3600;
-  LabelDEC.Caption := format('DEC:%2.0f°%2.0fm%4.2fs',
-    [DCd, Abs(DCm), Abs(DCs)]);
-  CalculeAZAFromAlphaDelta(HourToRad(RA), DegToRad(DC), Lieu.Lat, Lieu.Long,
-    Now + SpeedIntMCMT.GMT / 24, Hauteur, Azimuth, AirMass);
-  LabelAzimuth.Caption := format('Az:%5.2f°', [RadToDeg(Azimuth)]);
-  LabelHauteur.Caption := format('Ht:%5.2f°', [RadToDeg(Hauteur)]);
-  RADECtranfos.ConvertRADECobs_to_RADEC2000(Now, HourToRad(RA),
-    DegToRad(DC), RA, DC);
-  RA := RadToHour(RA);
-  DC := RadToDeg(DC);
-  RAh := trunc(RA);
-  RAm := trunc((RA - RAh) * 60);
-  RAs := (RA - RAh - RAm / 60) * 3600;
-  LabelRA2000.Caption := format('RA:%2.0fh%2.0fm%4.2fs', [RAh, RAm, RAs]);
-  DCd := trunc(DC);
-  DCm := trunc((DC - DCd) * 60);
-  DCs := (DC - DCd - DCm / 60) * 3600;
-  LabelDEC2000.Caption := format('DEC:%2.0f°%2.0fm%4.2fs',
-    [DCd, Abs(DCm), Abs(DCs)]);
-  LabelFactVitesse.Caption := format('Fact:%1.6f', [fFactVitesse]); // 5.4
-  LabelCodeur.Caption := format('Codeur:%d', [fCodeurPEC]);
-  LabelCodeur_Arcsec.Caption := format('Cod:%6.2f', [fCodeur_Arcsec]); // 5.4
-  Case fTrackingRate of
-    driveSidereal:
-      begin
-        RadioButtonSideral.Checked := True;
-        LabelSideral.Caption := 'Sidéral';
-      end;
-    driveLunar:
-      begin
-        RadioButtonLunaire.Checked := True;
-        LabelSideral.Caption := 'Lunaire';
-      end;
-    driveSolar:
-      begin
-        RadioButtonSolaire.Checked := True;
-        LabelSideral.Caption := 'Solaire';
-      end;
-    driveKing:
-      begin
-        RadioButtonKing.Checked := True;
-        LabelSideral.Caption := 'King';
-      end;
-  End;
-  Ecran.Canvas.MoveTo(XEcran, YEcran);
-  CalculeGraphique(Hauteur, Azimuth, XEcran, YEcran);
-  Ecran.Canvas.Pen.Color := clWhite;
-  if FirstPlot then
-    FirstPlot := False
-  else
-    Ecran.Canvas.LineTo(XEcran, YEcran);
-  // **    if IsMCMTSlewing(0) then
-  // **    begin
-  // **      LEDO.Grey;
-  // **      LEDE.Grey;
-  // **      LEDSlewing.Red;
-  // **    end
-  // **    else
-  // **    begin
-  // LEDSlewing.Grey;
-  // **    end;
+    RAh := trunc(RA);
+    RAm := trunc((RA - RAh) * 60);
+    RAs := (RA - RAh - RAm / 60) * 3600;
+    LabelRA.Caption := format('RA:%2.0fh%2.0fm%4.2fs', [RAh, RAm, RAs]);
+    DCd := trunc(DC);
+    DCm := trunc((DC - DCd) * 60);
+    DCs := (DC - DCd - DCm / 60) * 3600;
+    LabelDEC.Caption := format('DEC:%2.0f°%2.0fm%4.2fs',
+      [DCd, Abs(DCm), Abs(DCs)]);
+    CalculeAZAFromAlphaDelta(HourToRad(RA), DegToRad(DC), Lieu.Lat, Lieu.Long,
+      Now + SpeedIntMCMT.GMT / 24, Hauteur, Azimuth, AirMass);
+    LabelAzimuth.Caption := format('Az:%5.2f°', [RadToDeg(Azimuth)]);
+    LabelHauteur.Caption := format('Ht:%5.2f°', [RadToDeg(Hauteur)]);
+    RADECtranfos.ConvertRADECobs_to_RADEC2000(Now, HourToRad(RA),
+      DegToRad(DC), RA, DC);
+    RA := RadToHour(RA);
+    DC := RadToDeg(DC);
+    RAh := trunc(RA);
+    RAm := trunc((RA - RAh) * 60);
+    RAs := (RA - RAh - RAm / 60) * 3600;
+    LabelRA2000.Caption := format('RA:%2.0fh%2.0fm%4.2fs', [RAh, RAm, RAs]);
+    DCd := trunc(DC);
+    DCm := trunc((DC - DCd) * 60);
+    DCs := (DC - DCd - DCm / 60) * 3600;
+    LabelDEC2000.Caption := format('DEC:%2.0f°%2.0fm%4.2fs',
+      [DCd, Abs(DCm), Abs(DCs)]);
+    LabelFactVitesse.Caption := format('Fact:%1.6f', [fFactVitesse]); // 5.4
+    LabelCodeur.Caption := format('Codeur:%d', [fCodeurPEC]);
+    LabelCodeur_Arcsec.Caption := format('Cod:%6.2f', [fCodeur_Arcsec]); // 5.4
+    Case fTrackingRate of
+      driveSidereal:
+        begin
+          RadioButtonSideral.Checked := True;
+          LabelSideral.Caption := 'Sidéral';
+        end;
+      driveLunar:
+        begin
+          RadioButtonLunaire.Checked := True;
+          LabelSideral.Caption := 'Lunaire';
+        end;
+      driveSolar:
+        begin
+          RadioButtonSolaire.Checked := True;
+          LabelSideral.Caption := 'Solaire';
+        end;
+      driveKing:
+        begin
+          RadioButtonKing.Checked := True;
+          LabelSideral.Caption := 'King';
+        end;
+    End;
+    Ecran.Canvas.MoveTo(XEcran, YEcran);
+    CalculeGraphique(Hauteur, Azimuth, XEcran, YEcran);
+    Ecran.Canvas.Pen.Color := clWhite;
+    if FirstPlot then
+      FirstPlot := False
+    else
+      Ecran.Canvas.LineTo(XEcran, YEcran);
+    if Mount.IsMCMTSlewing(0) then
+    begin
+      LEDO.Grey;
+      LEDE.Grey;
+      LEDSlewing.Red;
+    end
+    else
+    begin
+      LEDSlewing.Grey;
+    end;
   except
     // erreur de lecture : on attend le prochain tick
   end;

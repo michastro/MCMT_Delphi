@@ -24,7 +24,5 @@ uses
 begin
   Application.Initialize;
   Application.CreateForm(TForm2, Form2);
-  Application.CreateForm(TForm_FeuRouge, Form_FeuRouge);
-  Application.CreateForm(TForm_FeuVert, Form_FeuVert);
   Application.Run;
 end.

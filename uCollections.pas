@@ -6,7 +6,7 @@ interface
 
 uses
   Winapi.Windows, Winapi.ActiveX, System.Classes, System.Variants,
-  System.Win.ComObj, System.Win.ComServ, MCMTTelescope_TLB,sysutils;
+  System.Win.ComObj, System.Win.ComServ, MCMTTelescope_TLB, sysutils;
 
 type
   TStateValue = class(TAutoIntfObject, IStateValue)
@@ -75,7 +75,8 @@ type
     function Clone(out Enum: IEnumVARIANT): HResult; stdcall;
   end;
 
-constructor TVariantEnum.Create(const AValues: TArray<OleVariant>; APos: Integer);
+constructor TVariantEnum.Create(const AValues: TArray<OleVariant>;
+  APos: Integer);
 begin
   inherited Create;
   FValues := AValues;
@@ -85,7 +86,7 @@ end;
 function TVariantEnum.Next(celt: LongWord; var rgvar: OleVariant;
   out pceltFetched: LongWord): HResult;
 type
-  TVars = array[0..1023] of OleVariant;
+  TVars = array [0 .. 1023] of OleVariant;
 var
   N: LongWord;
 begin
@@ -98,13 +99,19 @@ begin
   end;
   if @pceltFetched <> nil then
     pceltFetched := N;
-  if N = celt then Result := S_OK else Result := S_FALSE;
+  if N = celt then
+    Result := S_OK
+  else
+    Result := S_FALSE;
 end;
 
 function TVariantEnum.Skip(celt: LongWord): HResult;
 begin
   Inc(FPos, celt);
-  if FPos <= Length(FValues) then Result := S_OK else Result := S_FALSE;
+  if FPos <= Length(FValues) then
+    Result := S_OK
+  else
+    Result := S_FALSE;
 end;
 
 function TVariantEnum.Reset: HResult;
@@ -119,77 +126,44 @@ begin
   Result := S_OK;
 end;
 
-{TRate}
+{ TRate }
 type
   // objet "Rate" ASCOM : proprietes Minimum et Maximum (liaison tardive)
-  TRate = class(TInterfacedObject, IDispatch)
+  TRate = class(TAutoIntfObject, IRate)
   private
     FMin, FMax: Double;
+  protected
+    function Get_Minimum: Double; safecall;
+    function Get_Maximum: Double; safecall;
+    procedure Dispose; safecall;
   public
     constructor Create(AMin, AMax: Double);
-    function GetTypeInfoCount(out Count: Integer): HResult; stdcall;
-    function GetTypeInfo(Index, LocaleID: Integer; out TypeInfo): HResult; stdcall;
-    function GetIDsOfNames(const IID: TGUID; Names: Pointer;
-      NameCount, LocaleID: Integer; DispIDs: Pointer): HResult; stdcall;
-    function Invoke(DispID: Integer; const IID: TGUID; LocaleID: Integer;
-      Flags: Word; var Params; VarResult, ExcepInfo, ArgErr: Pointer)
-      : HResult; stdcall;
   end;
 
 constructor TRate.Create(AMin, AMax: Double);
 begin
-  inherited Create;
+  inherited Create(ComServer.TypeLib, IRate);
   FMin := AMin;
   FMax := AMax;
 end;
 
-function TRate.GetTypeInfoCount(out Count: Integer): HResult;
+function TRate.Get_Minimum: Double;
 begin
-  Count := 0;
-  Result := S_OK;
+  Result := FMin;
 end;
 
-function TRate.GetTypeInfo(Index, LocaleID: Integer; out TypeInfo): HResult;
+function TRate.Get_Maximum: Double;
 begin
-  Result := E_NOTIMPL;
+  Result := FMax;
 end;
 
-function TRate.GetIDsOfNames(const IID: TGUID; Names: Pointer;
-  NameCount, LocaleID: Integer; DispIDs: Pointer): HResult;
-var
-  Nom: string;
-  Ids: PIntegerArray;
+procedure TRate.Dispose;
 begin
-  Ids := DispIDs;
-  Ids^[0] := DISPID_UNKNOWN;
-  Nom := PWideChar(PPointerList(Names)^[0]);
-  Result := S_OK;
-  if SameText(Nom, 'Minimum') then
-    Ids^[0] := 1
-  else if SameText(Nom, 'Maximum') then
-    Ids^[0] := 2
-  else if SameText(Nom, 'Dispose') then
-    Ids^[0] := 3
-  else
-    Result := DISP_E_UNKNOWNNAME;
 end;
-
-function TRate.Invoke(DispID: Integer; const IID: TGUID; LocaleID: Integer;
-  Flags: Word; var Params; VarResult, ExcepInfo, ArgErr: Pointer): HResult;
-begin
-  Result := S_OK;
-  case DispID of
-    1: if VarResult <> nil then PVariant(VarResult)^ := FMin;
-    2: if VarResult <> nil then PVariant(VarResult)^ := FMax;
-    3: ; // Dispose : rien a faire
-  else
-    Result := DISP_E_MEMBERNOTFOUND;
-  end;
-end;
-
 { TStateValue }
 
-constructor TStateValue.Create(const AName: WideString; const AValue: OleVariant);
+constructor TStateValue.Create(const AName: WideString;
+  const AValue: OleVariant);
 begin
   inherited Create(ComServer.TypeLib, IStateValue);
   FName := AName;
@@ -252,9 +226,9 @@ end;
 
 function TTrackingRates.Get_Item(Index: Integer): Integer;
 begin
-  if (Index > 4) or (Index<1) then
-    raise EOleSysError.Create('Index hors limites', HRESULT($80040401), 0);
-  Result := Index-1;   // driveSidereal,driveLunar,driveSolar,driveKinb
+  if (Index > 4) or (Index < 1) then
+    raise EOleSysError.Create('Index hors limites', HResult($80040401), 0);
+  Result := Index - 1; // driveSidereal,driveLunar,driveSolar,driveKinb
 end;
 
 function TTrackingRates.Get_Count: Integer;
@@ -265,9 +239,11 @@ end;
 function TTrackingRates.Get__NewEnum: IUnknown;
 var
   Values: TArray<OleVariant>;
+  I: Integer;
 begin
-  SetLength(Values, 1);
-  Values[0] := Integer(0);
+  SetLength(Values, 4);
+  for I := 0 to 3 do
+    Values[I] := I;
   Result := TVariantEnum.Create(Values, 0) as IEnumVARIANT;
 end;
 
@@ -286,9 +262,9 @@ end;
 function TAxisRates.Get_Item(Index: Integer): IDispatch; // index a partir de 1
 begin
   if (Index < 1) or (Index > Length(FRanges)) then
-    raise EOleSysError.Create('Index hors limites', HRESULT($80040401), 0);
-  Result := TRate.Create(FRanges[Index - 1].Minimum,
-    FRanges[Index - 1].Maximum) as IDispatch;
+    raise EOleSysError.Create('Index hors limites', HResult($80040401), 0);
+  Result := TRate.Create(FRanges[Index - 1].Minimum, FRanges[Index - 1].Maximum)
+    as IDispatch;
 end;
 
 function TAxisRates.Get_Count: Integer;
@@ -310,4 +286,5 @@ end;
 procedure TAxisRates.Dispose;
 begin
 end;
+
 end.

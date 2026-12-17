@@ -15,6 +15,7 @@ const
   E_NOT_IMPL = HRESULT($80040400);
   E_INVALID_VALUE = HRESULT($80040401);
   E_NOT_CONNECTED = HRESULT($80040407);
+  E_PARKED = HRESULT($80040408);
   E_INVALID_OP = HRESULT($8004040B);
   E_ACTION_NOT_IMPL = HRESULT($8004040C);
   E_DRIVER = HRESULT($80040500);
@@ -25,6 +26,7 @@ type
     FConnected: Boolean;
     procedure CheckConnected;
     function BuildDeviceState: IDispatch;
+    procedure CheckNotParked;
   protected
     function Get_Connected: WordBool; safecall;
     procedure Set_Connected(Value: WordBool); safecall;
@@ -113,7 +115,7 @@ type
     function DestinationSideOfPier(RightAscension: Double; Declination: Double)
       : Integer; safecall;
     procedure MoveAxis(Axis: Integer; Rate: Double); safecall;
-    procedure PulseGuide(Direction: integer; Duration: Integer); safecall;
+    procedure PulseGuide(Direction: Integer; Duration: Integer); safecall;
     procedure AbortSlew; safecall;
     procedure FindHome; safecall;
     procedure Park; safecall;
@@ -188,7 +190,7 @@ begin
   L.Add('SiderealTime', Mount.SiderealTime);
   L.Add('Tracking', Mount.Tracking);
   L.Add('Slewing', Mount.Slewing);
-  L.Add('AtHome', false);
+  L.Add('AtHome', False);
   L.Add('AtPark', Mount.AtPark);
   L.Add('UTCDate', Get_UTCDate);
   L.Add('TimeStamp', Now);
@@ -238,13 +240,16 @@ begin
         else
         begin
           SetLength(R, 3); // trois vitesses fixes : plage reduite a un point
-          R[0].Minimum := Pas2Deg(SpeedIntMCMT.V_Corr_P_AD,SpeedIntMCMT.Resol_AD);
-          R[1].Minimum := Pas2Deg(SpeedIntMCMT.V_Point_L_AD,SpeedIntMCMT.Resol_AD);
-          R[2].Minimum := Pas2Deg(SpeedIntMCMT.V_Point_R_AD,SpeedIntMCMT.Resol_AD);
+          R[0].Minimum := Pas2Deg(SpeedIntMCMT.V_Corr_P_AD,
+            SpeedIntMCMT.Resol_AD);
+          R[1].Minimum := Pas2Deg(SpeedIntMCMT.V_Point_L_AD,
+            SpeedIntMCMT.Resol_AD);
+          R[2].Minimum := Pas2Deg(SpeedIntMCMT.V_Point_R_AD,
+            SpeedIntMCMT.Resol_AD);
           R[0].Maximum := R[0].Minimum;
           R[1].Maximum := R[1].Minimum;
           R[2].Maximum := R[2].Minimum;
-       end;
+        end;
       end;
     1:
       begin
@@ -257,13 +262,16 @@ begin
         else
         begin
           SetLength(R, 3); // trois vitesses fixes : plage reduite a un point
-          R[0].Minimum := Pas2Deg(SpeedIntMCMT.V_Corr_P_DEC,SpeedIntMCMT.Resol_DEC);
-          R[1].Minimum := Pas2Deg(SpeedIntMCMT.V_Point_L_DEC,SpeedIntMCMT.Resol_DEC);
-          R[2].Minimum := Pas2Deg(SpeedIntMCMT.V_Point_R_DEC,SpeedIntMCMT.Resol_DEC);
+          R[0].Minimum := Pas2Deg(SpeedIntMCMT.V_Corr_P_DEC,
+            SpeedIntMCMT.Resol_DEC);
+          R[1].Minimum := Pas2Deg(SpeedIntMCMT.V_Point_L_DEC,
+            SpeedIntMCMT.Resol_DEC);
+          R[2].Minimum := Pas2Deg(SpeedIntMCMT.V_Point_R_DEC,
+            SpeedIntMCMT.Resol_DEC);
           R[0].Maximum := R[0].Minimum;
           R[1].Maximum := R[1].Minimum;
           R[2].Maximum := R[2].Minimum;
-       end;
+        end;
       end;
   end;
   Result := TAxisRates.Create(R) as IDispatch;
@@ -273,17 +281,18 @@ end;
 function TTelescope.CanMoveAxis(Axis: Integer): WordBool;
 Const
   procName = 'CanMoveAxis';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
   CheckConnected;
-    LogEnterProc(procName,NiveauLog);
-  if Axis = axisPrimary then
-    result := true;
-  if Axis = axisSecondary then
-    result := true;
-  if Axis = axisTertiary then
-    result := False;
-  LogEndProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
+  Result := (Axis = axisPrimary) or (Axis = axisSecondary);
+  LogEndProc(procName + '-->' + BoolToStr(Result), 0);
+end;
+
+procedure TTelescope.CheckNotParked;
+begin
+  if fParked then
+    AscomError('Telescope is parked', E_PARKED);
 end;
 
 procedure TTelescope.Connect;
@@ -364,7 +373,7 @@ begin
   CheckConnected;
   LogEnterProc(procName, NiveauLog);
   Result := Mount.AtPark;
-  LogEndProc(procName + '-->' + BooltoStr(Result), NiveauLog);
+  LogEndProc(procName + '-->' + BoolToStr(Result), NiveauLog);
 end;
 
 function TTelescope.Get_Azimuth: Double;
@@ -590,7 +599,11 @@ Const
 begin
   CheckConnected;
   LogEnterProc(procName, NiveauLog);
-  Result := Mount.DeclinationRate;
+  CheckConnected;
+  if FTrackingRate <> 0 then
+    Result := 0
+  else
+    Result := Mount.DeclinationRate;
   LogEndProc(procName + ' ' + FloatToStr(Result), NiveauLog);
 end;
 
@@ -697,7 +710,7 @@ begin
   CheckConnected;
   LogEnterProc(procName, NiveauLog);
   Result := Mount.IsPulseGuiding;
-  LogEndProc(procName + '-->' + BooltoStr(Result), NiveauLog);
+  LogEndProc(procName + '-->' + BoolToStr(Result), NiveauLog);
 end;
 
 function TTelescope.Get_Name: WideString;
@@ -723,7 +736,10 @@ Const
 begin
   CheckConnected;
   LogEnterProc(procName, NiveauLog);
-  Result := fRightAscensionRate;
+  if FTrackingRate <> 0 then
+    Result := 0
+  else
+    Result := Mount.DeclinationRate;
   LogEndProc(procName + ' ' + FloatToStr(Result), NiveauLog);
 end;
 
@@ -861,7 +877,7 @@ Const
 begin
   CheckConnected;
   LogEnterProc(procName, NiveauLog);
-  Result := fTrackingRate;
+  Result := fTrackingDemande;
   LogEndProc(procName, NiveauLog);
 end;
 
@@ -882,6 +898,7 @@ Const
   NiveauLog = 0;
 begin
   CheckConnected;
+  CheckNotParked;
   LogEnterProc(procName, NiveauLog);
   if fParked then
     AscomError('Telescope is parked', E_DRIVER);
@@ -914,26 +931,25 @@ end;
 procedure TTelescope.MoveAxis(Axis: Integer; Rate: Double);
 Const
   procName = 'MoveAxis';
-  NiveauLog=0;
+  NiveauLog = 0;
 var
-  VMini, Vmaxi, VAbs: double;
-  OK1, OK2, OK3: boolean;
+  VMini, Vmaxi, VAbs: Double;
+  OK1, OK2, OK3: Boolean;
 begin
   CheckConnected;
-  LogEnterProc(procName,NiveauLog);
-  LogProc(procName, format('Axe=%d Rate=%6.4f', [Axis, Rate]),NiveauLog);
+  CheckNotParked;
+  LogEnterProc(procName, NiveauLog);
+  LogProc(procName, format('Axe=%d Rate=%6.4f', [Axis, Rate]), NiveauLog);
   Mount.WriteToTrace(format('MoveAxis Axe=%d Rate=%6.4f', [Axis, Rate]));
   if (Axis = axisTertiary) then
-    raise EoleSysError.Create('not implemented', $80040401, 0);
-  if fParked then
-    raise EoleSysError.Create('Telescope is parked', $80040401, 0);
+    raise EOleSysError.Create('not implemented', $80040401, 0);
   VAbs := Abs(Rate);
   if (FreeSpeed) then
   begin
     VMini := 0;
     Vmaxi := VitesseMax[Axis, 3];
     if VAbs > Vmaxi then
-      raise EoleSysError.Create('InvalidValueException', $80040401, 0);
+      raise EOleSysError.Create('InvalidValueException', $80040401, 0);
   end
   else
   begin
@@ -945,58 +961,54 @@ begin
       VMini := VitesseMin[Axis, 0];
       Vmaxi := VitesseMax[Axis, 0];
       if (VAbs > VMini * 0.995) and (VAbs < Vmaxi * 1.005) then
-        OK1 := true;
+        OK1 := True;
       VMini := VitesseMin[Axis, 1];
       Vmaxi := VitesseMax[Axis, 1];
       if (VAbs > VMini * 0.995) and (VAbs < Vmaxi * 1.005) then
-        OK2 := true;
+        OK2 := True;
       VMini := VitesseMin[Axis, 2];
       Vmaxi := VitesseMax[Axis, 2];
       if (VAbs > VMini * 0.995) and (VAbs < Vmaxi * 1.005) then
-        OK3 := true;
+        OK3 := True;
       if not(OK1 or OK2 or OK3) then
-        raise EoleSysError.Create('InvalidValueException', $80040401, 0);
+        raise EOleSysError.Create('InvalidValueException', $80040401, 0);
     end;
   end;
   Mount.MoveAxis(Axis, Rate);
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 procedure TTelescope.Park;
 Const
   procName = 'Park';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
   CheckConnected;
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   Mount.Park;
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
-procedure TTelescope.PulseGuide(Direction: integer; Duration: Integer);
+procedure TTelescope.PulseGuide(Direction: Integer; Duration: Integer);
 Const
   procName = 'PulseGuide';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
-  LogEnterProc(procName,NiveauLog);
-  if fParked then
-    raise EoleSysError.Create('Telescope is parked', $80040401, 0)
-  else
-  begin
-    case Direction of
-      guideNorth:
-        Mount.PulseGuide(0, 0, 0, Duration);
-      guideSouth:
-        Mount.PulseGuide(0, 1, 0, Duration);
-      guideEast:
-        Mount.PulseGuide(0, 0, Duration, 0);
-      guideWest:
-        Mount.PulseGuide(1, 0, Duration, 0);
-    end;
+  CheckConnected;
+  CheckNotParked;
+  LogEnterProc(procName, NiveauLog);
+  case Direction of
+    guideNorth:
+      Mount.PulseGuide(0, 0, 0, Duration);
+    guideSouth:
+      Mount.PulseGuide(0, 1, 0, Duration);
+    guideEast:
+      Mount.PulseGuide(0, 0, Duration, 0);
+    guideWest:
+      Mount.PulseGuide(1, 0, Duration, 0);
   end;
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
-
 
 procedure TTelescope.Set_Connected(Value: WordBool);
 begin
@@ -1013,6 +1025,8 @@ Const
 begin
   CheckConnected;
   LogEnterProc(procName + ' ' + FloatToStr(Value), NiveauLog);
+  if FTrackingRate <> 0 then
+    AscomError('InvalidOperationException', E_INVALID_OP);
   Mount.DeclinationRate := Value;
   LogEndProc(procName, NiveauLog);
 end;
@@ -1033,8 +1047,16 @@ begin
 end;
 
 procedure TTelescope.Set_RightAscensionRate(Value: Double);
+Const
+  procName = 'Set_RightAscensionRate';
+  NiveauLog = 0;
 begin
-  NotImpl('RightAscensionRate');
+  CheckConnected;
+  LogEnterProc(procName + FloatToStr(Value), NiveauLog);
+  if FTrackingRate <> 0 then
+    AscomError('InvalidOperationException', E_INVALID_OP);
+  Mount.RightAscensionRate := Value;
+  LogEndProc(procName, NiveauLog);
 end;
 
 procedure TTelescope.Set_SideOfPier(Value: Integer);
@@ -1044,16 +1066,22 @@ end;
 
 procedure TTelescope.Set_SiteElevation(Value: Double);
 begin
+  if (Value < -300) or (Value > 10000) then
+    AscomError('SiteElevation out of range', E_INVALID_VALUE);
   Lieu.Alt := Value;
 end;
 
 procedure TTelescope.Set_SiteLatitude(Value: Double);
 begin
+  if (Value < -90) or (Value > 90) then
+    AscomError('SiteLatitude out of range', E_INVALID_VALUE);
   Lieu.Lat := DegRad(Value);
 end;
 
 procedure TTelescope.Set_SiteLongitude(Value: Double);
 begin
+  if (Value < -180) or (Value > 180) then
+    AscomError('SiteLongitude out of range', E_INVALID_VALUE);
   Lieu.Long := DegRad(-Value);
 end;
 
@@ -1064,25 +1092,36 @@ end;
 
 procedure TTelescope.Set_TargetDeclination(Value: Double);
 begin
-  NotImpl('TargetDeclination');
+  CheckConnected;
+  if (Value < -90) or (Value > 90) then
+    AscomError('Declination out of [-90,90]', E_INVALID_VALUE);
+  fTargetDeclination := Value;
+  fTargetDecOK := True;
 end;
 
 procedure TTelescope.Set_TargetRightAscension(Value: Double);
 begin
-  NotImpl('TargetRightAscension');
+  CheckConnected;
+  if (Value < 0) or (Value >= 24) then
+    AscomError('Right ascension out of [0,24[', E_INVALID_VALUE);
+  fTargetRightAscension := Value;
+  fTargetRaOK := True;
 end;
 
 procedure TTelescope.Set_Tracking(Value: WordBool);
 begin
   CheckConnected;
+  if Value then
+    CheckNotParked;
   Mount.Tracking := Value;
 end;
 
 procedure TTelescope.Set_TrackingRate(Value: Integer);
 begin
   CheckConnected;
-  if Value <> 0 then
-    AscomError('Seul le suivi sideral est disponible', E_INVALID_VALUE);
+  if (Value < 0) or (Value > 3) then
+    AscomError('Invalid tracking rate', E_INVALID_VALUE);
+  fTrackingDemande := Value;
 end;
 
 procedure TTelescope.Set_UTCDate(Value: TDateTime);
@@ -1093,14 +1132,13 @@ end;
 procedure TTelescope.SetPark;
 Const
   procName = 'SetPark';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
   CheckConnected;
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   Mount.SetPark;
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
-
 
 procedure TTelescope.SetupDialog;
 begin
@@ -1112,56 +1150,59 @@ begin
   NotImpl('SlewToAltAz');
 end;
 
-procedure TTelescope.SlewToAltAzAsync(Azimuth: Double; Altitude: Double); safecall;
+procedure TTelescope.SlewToAltAzAsync(Azimuth: Double;
+  Altitude: Double); safecall;
 begin
   NotImpl('SlewToAltAzAsync');
 end;
 
-procedure TTelescope.SlewToCoordinates(RightAscension, Declination: double);
+procedure TTelescope.SlewToCoordinates(RightAscension, Declination: Double);
 Const
   procName = 'SlewToCoordinates';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
   CheckConnected;
-  LogEnterProc(procName,NiveauLog);
+  CheckNotParked;
+  LogEnterProc(procName, NiveauLog);
   Mount.SlewToCoordinates(RightAscension, Declination);
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 procedure TTelescope.SlewToCoordinatesAsync(RightAscension,
-  Declination: double);
+  Declination: Double);
 Const
   procName = 'SlewToCoordinatesAsync';
-  NiveauLog=0;
-var
-  Alpha, Delta: double;
+  NiveauLog = 0;
 begin
   CheckConnected;
-  LogEnterProc(procName,NiveauLog);
+  CheckNotParked;
+  LogEnterProc(procName, NiveauLog);
   Mount.SlewToCoordinatesAsync(RightAscension, Declination);
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 procedure TTelescope.SlewToTarget;
 Const
   procName = 'SlewToTarget';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
   CheckConnected;
-  LogEnterProc(procName,NiveauLog);
+  CheckNotParked;
+  LogEnterProc(procName, NiveauLog);
   Mount.SlewToTarget;
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 procedure TTelescope.SlewToTargetAsync;
 Const
   procName = 'SlewToTargetAsync';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
   CheckConnected;
-  LogEnterProc(procName,NiveauLog);
+  CheckNotParked;
+  LogEnterProc(procName, NiveauLog);
   Mount.SlewToTargetAsync;
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 procedure TTelescope.SyncToAltAz(Azimuth: Double; Altitude: Double);
@@ -1173,34 +1214,36 @@ procedure TTelescope.SyncToCoordinates(RightAscension: Double;
   Declination: Double);
 Const
   procName = 'SyncToCoordinates';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
   CheckConnected;
-  LogEnterProc(procName,NiveauLog);
+  CheckNotParked;
+  LogEnterProc(procName, NiveauLog);
   Mount.SyncToCoordinates(RightAscension, Declination);
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 procedure TTelescope.SyncToTarget;
 Const
   procName = 'SyncToTarget';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
   CheckConnected;
-  LogEnterProc(procName,NiveauLog);
+  CheckNotParked;
+  LogEnterProc(procName, NiveauLog);
   Mount.SyncToTarget;
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 procedure TTelescope.Unpark;
 Const
   procName = 'Unpark';
-  NiveauLog=0;
+  NiveauLog = 0;
 begin
   CheckConnected;
-  LogEnterProc(procName,NiveauLog);
+  LogEnterProc(procName, NiveauLog);
   Mount.Unpark;
-  LogEndProc(procName,NiveauLog);
+  LogEndProc(procName, NiveauLog);
 end;
 
 procedure TTelescope.Dispose;

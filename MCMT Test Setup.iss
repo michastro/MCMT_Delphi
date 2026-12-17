@@ -140,7 +140,7 @@ var
 begin
    P := CreateOleObject('ASCOM.Utilities.Profile');
    P.DeviceType := 'Telescope';
-   P.Register('MCMTTelescope.Telescope', 'MCMT Test');
+   P.Register('MCMTTelescope.Telescope', 'MCMT32-2021 Delphi');
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
